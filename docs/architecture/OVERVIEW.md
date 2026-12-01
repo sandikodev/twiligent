@@ -75,7 +75,7 @@
 | Backend API | Cloudflare Workers | `twiligent.ujjwalkrai.workers.dev` |
 | Public site and docs | Cloudflare Pages, project `twiligent-site` | `twiligent.ujjwal.fyi` (`twiligent.spacesdrive.cc` redirects here with a 301 rule on the spacesdrive.cc zone) |
 | Frontend SPA (the app) | Cloudflare Pages, project `twiligent` | `app.twiligent.ujjwal.fyi` (also `twiligent.pages.dev`) |
-| Database + Auth | Supabase; the schema is applied from `supabase/migrations/` with `npm run db:push` | `nheuatbcevaxgxyvahtr.supabase.co` |
+| Database + Auth | Supabase; the schema is applied from `supabase/migrations/` with `bun run db:push` | `nheuatbcevaxgxyvahtr.supabase.co` |
 | Media cache | Upstash Redis | Configured via `UPSTASH_REDIS_REST_URL` |
 | Media hosting | Cloudinary | `CLOUDINARY_CLOUD_NAME` |
 | Auth emails | Resend, through Supabase's Send Email hook | `RESEND_API_KEY`, `EMAIL_FROM` |
@@ -210,6 +210,6 @@ The public marketing site and the user and self-hosting documentation are a sepa
 
 7. **`api.ts` is the only file that calls `fetch()` in the frontend.** Components call `api.methodName()` - they never construct fetch calls.
 
-8. **The API contract is typed once, in `shared/types/`.** Controllers check every response against it with `satisfies`, and `api.ts` methods return the same types, so `npm run typecheck` catches a shape change on both sides. CI runs the type check before every deploy, because Wrangler and Vite strip types without checking them. See `docs/guidelines/TYPESCRIPT.md`.
+8. **The API contract is typed once, in `shared/types/`.** Controllers check every response against it with `satisfies`, and `api.ts` methods return the same types, so `bun run typecheck` catches a shape change on both sides. CI runs the type check before every deploy, because Wrangler and Vite strip types without checking them. See `docs/guidelines/TYPESCRIPT.md`.
 
 9. **Every failure has one shape.** Services throw typed errors from `backend/lib/errors.ts`, and `middleware/errorHandler.ts` answers each with a 4xx or 5xx status and `{ success: false, code, message, requestId }`. A 2xx response is always a success. See `docs/architecture/backend/REQUEST_PIPELINE.md`.

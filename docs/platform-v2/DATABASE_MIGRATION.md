@@ -1,6 +1,6 @@
 # Platform v2 database changes
 
-The schema and data changes for the platform v2 work (#142): the Reddit cleanup (#145) and the new tables for the MCP server (#146) and YouTube publishing (#147). Every change follows `docs/features/NEW_DATABASE_TABLE.md` and the migration rules in `CLAUDE.md`: one entity per file, a rollback with the same name, a one-sentence opening comment, made with `npm run db:new`, and `supabase/schemas/` regenerated after `npm run db:push`.
+The schema and data changes for the platform v2 work (#142): the Reddit cleanup (#145) and the new tables for the MCP server (#146) and YouTube publishing (#147). Every change follows `docs/features/NEW_DATABASE_TABLE.md` and the migration rules in `CLAUDE.md`: one entity per file, a rollback with the same name, a one-sentence opening comment, made with `bun run db:new`, and `supabase/schemas/` regenerated after `bun run db:push`.
 
 Production is changed only after the owner has reviewed the exact SQL and the row counts (decided on 2026-11-05).
 
@@ -34,10 +34,10 @@ Not touched:
 ### Order of work
 
 1. The code release that removes Reddit (v2.0.0, #144) ships first. It stops writing and reading Reddit rows, and always sends `content_type`, so nothing depends on the old default or checks.
-2. Count the rows (read only) with `npm run db:status` linked and a `select platform, count(*)` query in the Supabase SQL editor. The counts go into #145 without any personal data.
+2. Count the rows (read only) with `bun run db:status` linked and a `select platform, count(*)` query in the Supabase SQL editor. The counts go into #145 without any personal data.
 3. Back up the affected rows from the Supabase SQL editor as CSV: `select * from public.accounts where platform = 'reddit'` and `select * from public.tracked_posts where content_type = 'reddit' or account_id is not null`. The file holds session cookies and encrypted passwords, so it stays on the owner's machine, outside the repository, and is deleted once the owner no longer needs a way back.
-4. The owner reviews the migrations below and the `npm run db:check` dry run.
-5. `npm run db:push`, then `npm run db:schema`, then the checks again (counts are 0, the migrations test passes, Overview and tracked content still load).
+4. The owner reviews the migrations below and the `bun run db:check` dry run.
+5. `bun run db:push`, then `bun run db:schema`, then the checks again (counts are 0, the migrations test passes, Overview and tracked content still load).
 
 ### Migrations
 

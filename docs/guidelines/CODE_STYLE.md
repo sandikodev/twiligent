@@ -41,7 +41,7 @@ import type { EmailQuotaRepository } from '../repositories/emailQuotaRepository.
 ```
 
 - Backend and test imports are relative and end in `.ts`. Frontend imports use `@/` for `src/` (no extension) and `./` for siblings; files that Node tests import use relative `.ts` paths only.
-- Pure logic that can be tested goes in a plain `.ts` file with no JSX (`frontend/src/lib/passwords.ts`, `backend/services/email/authEmails.ts`), so Node can run its test directly.
+- Pure logic that can be tested goes in a plain `.ts` file with no JSX (`frontend/src/lib/passwords.ts`, `backend/services/email/authEmails.ts`), so Bun can run its test directly.
 - `scripts/` has no dependencies. A rule a script shares with the Worker lives in an import-free `backend/lib/` helper that the script imports by relative path (`scripts/publish-scheduled.ts` imports `../backend/lib/scheduledPublishing.ts`); that helper imports nothing at runtime. See `docs/guidelines/TYPESCRIPT.md`.
 
 ## Comments
@@ -82,7 +82,7 @@ The layers are in `docs/architecture/backend/REQUEST_PIPELINE.md`; the recipes a
 - Redis code catches every failure and falls back; nothing else swallows errors, with two exceptions that log instead: a job that works through many items (the scheduled publisher, the reply processor, the token refresh) catches one item's failure and moves on, and a secondary step after the main write (subscribing an account when a rule is turned on) is logged with `context.log.warn` so the main result still stands.
 - A platform call whose every failure leads somewhere different may answer a result union instead of throwing (`sendPrivateReply` returns `{ kind: 'accepted' | 'error' | 'ambiguous' | 'not_sent' }`); the decision table lives in a pure `lib/` helper (`finishPlan` in `lib/automationDelivery.ts`) with its tests.
 - Work after a response goes through `inBackground(c, label, work)` in `controllers/http.ts`, which gives it its own deadline, never `c.executionCtx.waitUntil()` with the request's services.
-- The schema changes only through a migration in `supabase/migrations/` (`npm run db:new <verb>_<object>`) with its reverse in `supabase/rollbacks/` under the same name, one database entity per file: a table (with its columns, keys and checks), its browser access, one trigger, one index or one function (a new table is at least four files; the test in `tests/database/migrations.test.ts` refuses a file that creates more); each migration and rollback opens with one plain sentence that says what it does (`-- adds an index that lists a user's drafts newest first`), and `supabase/schemas/` is regenerated with `npm run db:schema` after a push, never edited; a repository updates `data` through a merge function with `db.rpc()`, never by reading and writing it back. See `docs/features/NEW_DATABASE_TABLE.md`.
+- The schema changes only through a migration in `supabase/migrations/` (`bun run db:new <verb>_<object>`) with its reverse in `supabase/rollbacks/` under the same name, one database entity per file: a table (with its columns, keys and checks), its browser access, one trigger, one index or one function (a new table is at least four files; the test in `tests/database/migrations.test.ts` refuses a file that creates more); each migration and rollback opens with one plain sentence that says what it does (`-- adds an index that lists a user's drafts newest first`), and `supabase/schemas/` is regenerated with `bun run db:schema` after a push, never edited; a repository updates `data` through a merge function with `db.rpc()`, never by reading and writing it back. See `docs/features/NEW_DATABASE_TABLE.md`.
 - New row ids come from `newRowId()` in `lib/ids.ts`; tests pin them with `mockRowIds()` from `tests/fixtures/rowIds.ts`.
 - No new runtime dependency in the Worker without approval: call HTTP APIs with `fetch` (Resend is called this way, not through its SDK).
 
@@ -135,7 +135,7 @@ export default function LoginEmailForm({ copy, email, onEmailChange, loading, on
 
 Rules in `docs/workflows/TESTING.md`.
 
-- `node:test` with `assert from 'node:assert/strict'`; no other framework.
+- Bun's test runner with node:test and node:assert/strict APIs; no other framework.
 - Test names are sentences about behaviour, not function names: `'past the daily cap nothing is sent and the error tells the person to use Google'`.
 - One behaviour per test, with the smallest fake that exercises it, cast once to the interface it stands in for. Shared fakes and fixtures live in `backend/tests/fixtures/`.
 - Every new pure helper, validator, service and route gets a test in the mirrored `tests/` path.
@@ -155,5 +155,5 @@ Rules in `docs/workflows/TESTING.md`.
 - [ ] Errors are typed (backend) or toasts with a reason (frontend), and every message says what to do
 - [ ] No `any`, enums, `@ts-ignore`, hex colours, emoji, em dashes or exclamation marks
 - [ ] Tests added in the mirrored `tests/` path, with behaviour sentences as names
-- [ ] `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` pass
+- [ ] `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build` pass
 - [ ] Docs in the Documentation Maintenance Policy updated in the same change

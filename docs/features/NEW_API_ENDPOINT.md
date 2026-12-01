@@ -40,7 +40,7 @@ export interface MyResourceCreateResponse {
 }
 ```
 
-When you change an existing route's response, change its type here first: `npm run typecheck` then lists every backend and frontend file that reads the old shape. Failures need no type of their own: every error is an `ApiFailure`.
+When you change an existing route's response, change its type here first: `bun run typecheck` then lists every backend and frontend file that reads the old shape. Failures need no type of their own: every error is an `ApiFailure`.
 
 ## Step 2: Add a Validator
 
@@ -203,7 +203,7 @@ export const api = {
 ## Step 8: Type-check
 
 ```bash
-npm run typecheck
+bun run typecheck
 ```
 
 Fix every error before moving on. Wrangler and Vite strip types without checking them, so this is the only place a wrong shape is caught.
@@ -223,11 +223,11 @@ Add the new routes to `docs/architecture/backend/ROUTES.md` with their route tab
 
 ## Testing
 
-Tests live in `backend/tests/`, at the path that mirrors the source file. A route table gets an end-to-end test in `backend/tests/routes/myFeatureRoutes.test.ts`: `mountWithContext()` from `fixtures/routeHarness.ts` mounts the table behind the error handler and a request id, with the fake Supabase client from `fixtures/fakeSupabase.ts` and, for platform calls, `fixtures/fakeFetch.ts`. Assert the status and body, or compare with a `*.golden.json` snapshot through `fixtures/golden.ts`; see `backend/tests/routes/settingsRoutes.test.ts` and `accountRoutes.test.ts`. Add `backend/tests/services/`, `repositories/` or `validators/` tests for logic worth testing on its own. Run `npm test` and `npm run typecheck` from the repository root.
+Tests live in `backend/tests/`, at the path that mirrors the source file. A route table gets an end-to-end test in `backend/tests/routes/myFeatureRoutes.test.ts`: `mountWithContext()` from `fixtures/routeHarness.ts` mounts the table behind the error handler and a request id, with the fake Supabase client from `fixtures/fakeSupabase.ts` and, for platform calls, `fixtures/fakeFetch.ts`. Assert the status and body, or compare with a `*.golden.json` snapshot through `fixtures/golden.ts`; see `backend/tests/routes/settingsRoutes.test.ts` and `accountRoutes.test.ts`. Add `backend/tests/services/`, `repositories/` or `validators/` tests for logic worth testing on its own. Run `bun run test` and `bun run typecheck` from the repository root.
 
 ```bash
 # Local test, from the repository root
-npm run dev:backend
+bun run dev:backend
 
 # Test with curl (replace TOKEN)
 curl http://localhost:8787/api/my-resources \

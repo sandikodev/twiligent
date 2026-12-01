@@ -12,7 +12,7 @@ crons = ["* * * * *", "*/5 * * * *", "0 0 * * *"]
 ```
 
 - `name` - the Worker name as deployed on Cloudflare; also determines the default URL
-- `main` - entry point file (`backend/server.ts`). Wrangler bundles it with esbuild, which strips the TypeScript types without checking them; `npm run typecheck` is the check
+- `main` - entry point file (`backend/server.ts`). Wrangler bundles it with esbuild, which strips the TypeScript types without checking them; `bun run typecheck` is the check
 - `compatibility_date` - pins the Workers runtime API version
 - `crons` - cron trigger schedules (see `docs/architecture/backend/CRON.md`). The every minute trigger sends waiting comment replies and follow-ups; the five minute trigger publishes due posts on the quarter hour and checks the reply queue on its other runs; the daily trigger refreshes tokens and deletes old records. The Workers Free plan allows five cron triggers per account and this Worker uses three, so a self-hoster with other Workers should count the triggers on their account first. Each cron run counts as a Worker request: the every minute trigger adds 1,440 a day (about 1.4% of the Free plan's 100,000), the five minute one 288 and the daily one 1
 
@@ -35,7 +35,7 @@ export default {
 
 ## Environment Bindings (Secrets)
 
-All secrets are set via `npx wrangler secret put <NAME>`, run from `backend/`. They are available at runtime as `env.NAME` or `c.env.NAME`, typed by the `Env` interface in `backend/types/env.ts`. The three Supabase values are declared as `string`; the rest are optional (`?: string`), so code that reads them handles the missing case. Application code reads them through `readConfig(env)` in `backend/lib/config.ts`, which trims stray whitespace and byte order marks; a request that needs a missing optional value fails with `503` (`NOT_CONFIGURED`).
+All secrets are set via `bunx wrangler secret put <NAME>`, run from `backend/`. They are available at runtime as `env.NAME` or `c.env.NAME`, typed by the `Env` interface in `backend/types/env.ts`. The three Supabase values are declared as `string`; the rest are optional (`?: string`), so code that reads them handles the missing case. Application code reads them through `readConfig(env)` in `backend/lib/config.ts`, which trims stray whitespace and byte order marks; a request that needs a missing optional value fails with `503` (`NOT_CONFIGURED`).
 
 | Secret | Required | Purpose |
 |---|---|---|
@@ -76,8 +76,8 @@ The automation values are plain settings, not secrets, but setting them with `wr
 
 ```bash
 cd backend
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_SERVICE_KEY
+bunx wrangler secret put SUPABASE_URL
+bunx wrangler secret put SUPABASE_SERVICE_KEY
 # (paste value when prompted - no echo)
 ```
 
@@ -110,7 +110,7 @@ UPSTASH_REDIS_REST_TOKEN=...
 # TOKEN_ENCRYPTION_KEY=...
 ```
 
-Run locally from the repository root: `npm run dev:backend` (Worker only, port 8787) or `npm run dev` (Worker and Vite together). Both run `wrangler dev` in `backend/`, which reloads on save.
+Run locally from the repository root: `bun run dev:backend` (Worker only, port 8787) or `bun run dev` (Worker and Vite together). Both run `wrangler dev` in `backend/`, which reloads on save.
 
 ### CORS origins
 
@@ -120,7 +120,7 @@ The API answers browsers only on `FRONTEND_URL` and the origins in `ALLOWED_ORIG
 
 These are hard constraints imposed by the Cloudflare Workers runtime. Violating them causes runtime errors:
 
-1. **No Node.js APIs.** No `fs`, `Buffer`, `path`, `process.env` (use `c.env`), `require()`. Everything must be ESM `import`. `backend/tsconfig.json` does not load the Node types, so `npm run typecheck` flags these in Worker source.
+1. **No Node.js APIs.** No `fs`, `Buffer`, `path`, `process.env` (use `c.env`), `require()`. Everything must be ESM `import`. `backend/tsconfig.json` does not load the Node types, so `bun run typecheck` flags these in Worker source.
 
 2. **No binary file handling.** The Worker cannot efficiently stream large binary files. Never add routes that accept file uploads - Cloudinary handles that directly from the browser.
 
@@ -137,7 +137,7 @@ These are hard constraints imposed by the Cloudflare Workers runtime. Violating 
 ## Adding a New Worker Secret
 
 1. Declare it in the `Env` interface in `backend/types/env.ts` (`NEW_SECRET_NAME?: string` unless the Worker cannot run without it), and read it into `AppConfig` in `backend/lib/config.ts` with `cleanSecret()`
-2. Set via `npx wrangler secret put NEW_SECRET_NAME` from `backend/`
+2. Set via `bunx wrangler secret put NEW_SECRET_NAME` from `backend/`
 3. Add to `backend/.env.example` with a placeholder value
 4. Add to `backend/.dev.vars` locally
 5. Set as a GitHub secret if needed by deploy workflow

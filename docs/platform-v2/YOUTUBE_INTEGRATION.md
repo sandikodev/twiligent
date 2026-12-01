@@ -126,10 +126,10 @@ The Google Cloud project's daily allowance is shared by every channel on the ins
    - configure the OAuth consent screen, add the scopes `youtube.upload` and `youtube.readonly`, and publish it to production (see Limits);
    - create an OAuth client of type **Web application** with the redirect URI `https://<worker>/api/auth/youtube/callback`.
 2. Set the Worker secrets:
-   - `npx wrangler secret put GOOGLE_CLIENT_ID`
-   - `npx wrangler secret put GOOGLE_CLIENT_SECRET`
-   - `npx wrangler secret put TOKEN_ENCRYPTION_KEY`: 32 or more random characters, for example from `openssl rand -base64 48`. Changing it later makes every stored token unreadable, and people must connect again.
-3. Apply the migrations: `npm run db:push`, then `npm run db:schema`.
+   - `bunx wrangler secret put GOOGLE_CLIENT_ID`
+   - `bunx wrangler secret put GOOGLE_CLIENT_SECRET`
+   - `bunx wrangler secret put TOKEN_ENCRYPTION_KEY`: 32 or more random characters, for example from `openssl rand -base64 48`. Changing it later makes every stored token unreadable, and people must connect again.
+3. Apply the migrations: `bun run db:push`, then `bun run db:schema`.
 4. Deploy the Worker. On the Accounts page, add the channel if it is not there, then choose **Verify** on its card.
 
 The public guide is at `https://twiligent.ujjwal.fyi/docs/self-host/youtube-publishing` (source: `site/content/docs/self-host/youtube-publishing.mdx`).

@@ -24,7 +24,7 @@ This page covers the app (`frontend/`). The public marketing site and docs are a
 
 ## TypeScript and Vite
 
-Every file in `frontend/src` is `.ts`, or `.tsx` when it contains JSX. Vite (with `@vitejs/plugin-react` and `@tailwindcss/vite`, configured in `frontend/vite.config.ts`) strips the types while it serves and builds; it does not check them. `npm run typecheck` does:
+Every file in `frontend/src` is `.ts`, or `.tsx` when it contains JSX. Vite (with `@vitejs/plugin-react` and `@tailwindcss/vite`, configured in `frontend/vite.config.ts`) strips the types while it serves and builds; it does not check them. `bun run typecheck` does:
 
 | Config | Checks | Notes |
 |---|---|---|
@@ -152,11 +152,11 @@ frontend/src/
       Settings.tsx        API keys status + GitHub config (page; sections, setup guide, hooks and helpers beside it)
 ```
 
-Unit tests are outside `src/`, in `frontend/tests/`, which mirrors this tree: `src/lib/accounts.ts` is covered by `frontend/tests/lib/accounts.test.ts`. They run on the Node test runner with `npm test` (Node strips the types; see `docs/workflows/TESTING.md`), and Vite never bundles them.
+Unit tests are outside src/, in frontend/tests/, which mirrors this tree. They run with Bun's test runner (see docs/workflows/TESTING.md), and Vite never bundles them.
 
 ## Packages and Tooling
 
-`frontend/` is a workspace of the root npm workspaces monorepo. Install from the repository root with `npm install`, and add a frontend package with `npm install <pkg> --workspace frontend`; there is no `frontend/package-lock.json`. The frontend's own dev dependencies include `@types/react` and `@types/react-dom`. Shared dev tooling (TypeScript, `typescript-eslint`, `@types/node`, ESLint and its plugins, `globals`, Prettier, concurrently) is in the root `package.json`, and the lint rules are in the root `eslint.config.mjs`. From the root, `npm run dev:frontend` starts Vite on port 5173, `npm run dev` starts it with the Worker, `npm run build` builds `frontend/dist/`, and `npm run typecheck` runs the workspace's `typecheck` script (`tsc -p tsconfig.json && tsc -p tsconfig.node.json`) along with the other projects.
+`frontend/` is a workspace of the root Bun workspaces monorepo. Install from the repository root with `bun install`, and add a frontend package with `bun add <pkg> --filter ./frontend`; there is no `frontend/bun.lock`. The frontend's own dev dependencies include `@types/react` and `@types/react-dom`. Shared dev tooling (TypeScript, `typescript-eslint`, `@types/node`, ESLint and its plugins, `globals`, Prettier, concurrently) is in the root `package.json`, and the lint rules are in the root `eslint.config.mjs`. From the root, `bun run dev:frontend` starts Vite on port 5173, `bun run dev` starts it with the Worker, `bun run build` builds `frontend/dist/`, and `bun run typecheck` runs the workspace's `typecheck` script (`tsc -p tsconfig.json && tsc -p tsconfig.node.json`) along with the other projects.
 
 ## Naming Conventions
 

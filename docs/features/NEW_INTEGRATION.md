@@ -20,7 +20,7 @@ Document the answers in `DECISIONS.md` as a new ADR before writing any code.
 |---|---|---|
 | Shared | `shared/types/{platform}.ts` | Create: profile, post, analytics and cache types |
 | Shared | `shared/types/domain.ts` | Add the platform to `Platform` and its fields to `Account` |
-| Database | `supabase/migrations/`, `supabase/rollbacks/` | A migration that replaces `accounts_platform_check` with one that lists the new platform, and its rollback (`docs/features/NEW_DATABASE_TABLE.md`); run `npm run db:push` before deploying |
+| Database | `supabase/migrations/`, `supabase/rollbacks/` | A migration that replaces `accounts_platform_check` with one that lists the new platform, and its rollback (`docs/features/NEW_DATABASE_TABLE.md`); run `bun run db:push` before deploying |
 | Backend | `backend/services/{platform}/` | Create: API client and pure analytics modules |
 | Backend | `backend/services/{platform}AnalyticsService.ts` | Create: the feature service |
 | Backend | `backend/services/accountService.ts`, `accountFactory.ts` | Extend: add and refresh accounts of the new platform |
@@ -336,8 +336,8 @@ Then set the values on the Worker; never put them in `wrangler.toml`:
 
 ```bash
 cd backend
-npx wrangler secret put TWITTER_CLIENT_ID
-npx wrangler secret put TWITTER_CLIENT_SECRET
+bunx wrangler secret put TWITTER_CLIENT_ID
+bunx wrangler secret put TWITTER_CLIENT_SECRET
 ```
 
 Add corresponding secrets to GitHub Actions only if a workflow step needs them. The deploy workflow does not pass Worker secrets; they live on the Worker.
@@ -381,12 +381,12 @@ If the platform uses OAuth:
 
 ## Step 12: Verify
 
-Run `npm run typecheck`, `npm run lint` and `npm test` from the repository root. Add tests for the pure helpers (such as `computeTwitterAnalytics`) in `backend/tests/services/twitter/twitterAnalytics.test.ts`, the API client against `fixtures/fakeFetch.ts` in `backend/tests/services/twitter/twitterApi.test.ts`, and the route table in `backend/tests/routes/twitterRoutes.test.ts`.
+Run `bun run typecheck`, `bun run lint` and `bun run test` from the repository root. Add tests for the pure helpers (such as `computeTwitterAnalytics`) in `backend/tests/services/twitter/twitterAnalytics.test.ts`, the API client against `fixtures/fakeFetch.ts` in `backend/tests/services/twitter/twitterApi.test.ts`, and the route table in `backend/tests/routes/twitterRoutes.test.ts`.
 
 ## Security Checklist
 
 - [ ] Every secret field is listed in `SECRET_FIELDS`, so `safeAccount()` strips it from every API response
 - [ ] Access token read from `account.accessToken` on the backend - never passed from frontend
 - [ ] OAuth callback validates HMAC state before accepting code
-- [ ] New Worker secrets added with `npx wrangler secret put` - not stored in `wrangler.toml` plaintext
+- [ ] New Worker secrets added with `bunx wrangler secret put` - not stored in `wrangler.toml` plaintext
 - [ ] New secrets added to GitHub Actions repository secrets if needed by CI

@@ -105,7 +105,7 @@ getMyData: (id: string) => request<MyData>(`/accounts/${id}/my-data`),
 
 ## Step 5: Type-check
 
-Run `npm run typecheck` from the repository root and fix every error. Vite strips types without checking them, so a page that builds can still have type errors.
+Run `bun run typecheck` from the repository root and fix every error. Vite strips types without checking them, so a page that builds can still have type errors.
 
 ## Conventions
 

@@ -28,7 +28,7 @@ Commit as soon as one small change works, however small: a fixed message, a new 
 | Small means focused, not few lines | A rename across 20 files is one commit; a 30-line change that fixes a bug and tidies a helper is two |
 | Refactors on their own | Moving, renaming or reshaping code that keeps the behaviour goes in its own commit, before the change that needs it. A one-word variable rename inside a fix may stay |
 | Tests and docs travel with the change | The test for the new behaviour and the doc line that describes it go in the same commit as the code |
-| Every commit works | `npm run typecheck` passes, and the tests for the touched area pass, before each commit; `main` uses rebase merges, so every commit lands there on its own |
+| Every commit works | `bun run typecheck` passes, and the tests for the touched area pass, before each commit; `main` uses rebase merges, so every commit lands there on its own |
 | Order builds up | Shared types before the backend that uses them, the backend before the screen that calls it, so each commit stands on the ones before |
 | Stage on purpose | Add the files of this change by path, never `git add -A` over unrelated edits; split a file's changes with `git add -p` when it holds two |
 
@@ -120,13 +120,13 @@ release: v1.4.0 - Intent UI charts and uploads card
 - A new page + its route in App.tsx + its Sidebar entry
 - A bug fix + updated docs if the fix changes documented behavior
 - A new feature + CHANGELOG.md update + relevant architecture doc updates
-- A dependency change + the workspace `package.json` it touches + the root `package-lock.json`
+- A dependency change + the workspace `package.json` it touches + the root `bun.lock`
 
 ### Never commit:
 - `backend/.dev.vars`
 - `backend/data/`
 - `node_modules/`
-- `backend/package-lock.json` or `frontend/package-lock.json` (only the root lockfile is committed; a lockfile inside a workspace means `npm install` ran in the wrong folder)
+- `backend/bun.lock` or `frontend/bun.lock` (only the root lockfile is committed; a lockfile inside a workspace means `bun install` ran in the wrong folder)
 - `.env` files with real credential values
 - Cloudflare API tokens or Supabase service keys
 - Editor or OS metadata files (`.DS_Store`, `Thumbs.db`)
@@ -179,7 +179,7 @@ Choose the number from the largest change in the pull request.
 
 ```bash
 # Example: the last commit on the change's own branch
-git add CHANGELOG.md package.json package-lock.json
+git add CHANGELOG.md package.json bun.lock
 git commit -m "release: v1.4.0 - Intent UI charts and uploads card"
 git push
 gh pr create --fill
@@ -249,14 +249,14 @@ Run before every commit:
 
 Run the commands from the repository root:
 
-1. `npm run typecheck` - every TypeScript project must type-check (Vite and Wrangler do not check types)
-2. `npm run build` - frontend must build without errors
-3. `npm test` - backend and frontend unit tests must pass
-4. `npm run lint` - no new lint errors (one run covers backend, frontend, tests and scripts)
+1. `bun run typecheck` - every TypeScript project must type-check (Vite and Wrangler do not check types)
+2. `bun run build` - frontend must build without errors
+3. `bun run test` - backend and frontend unit tests must pass
+4. `bun run lint` - no new lint errors (one run covers backend, frontend, tests and scripts)
 5. `git status` - verify only intended files are staged
 6. `git diff --staged` - review the full diff before committing
 7. Check no secrets or credentials appear in the diff
-8. Check no lockfile appears inside `backend/` or `frontend/`; the root `package-lock.json` is the only lockfile
+8. Check no lockfile appears inside `backend/` or `frontend/`; the root `bun.lock` is the only lockfile
 9. Verify CHANGELOG.md is updated if the commit adds a feature or fix
 10. Verify the commit body ends with `Refs #N` or `Closes #N` for the tracking issue
 
@@ -268,7 +268,7 @@ After pushing to `main`, monitor GitHub Actions:
 
 - `backend/` changes trigger `deploy-backend.yml`
 - `frontend/` changes trigger `deploy-frontend.yml`
-- `shared/`, `tsconfig.base.json`, root `package.json` or `package-lock.json` changes trigger both
+- `shared/`, `tsconfig.base.json`, root `package.json` or `bun.lock` changes trigger both
 - Every pull request and every push to another branch runs `ci.yml` (type check, lint, test, build, Worker dry-run)
 - `scripts/` changes do not trigger automatic deployment
 

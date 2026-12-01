@@ -95,7 +95,7 @@ spends platform quota by itself.
    const data = await api.getMyResource(id);   // typed as MyResource
    ```
 
-4. Run `npm run typecheck`, and update `docs/architecture/backend/ROUTES.md` if this is a new backend route
+4. Run `bun run typecheck`, and update `docs/architecture/backend/ROUTES.md` if this is a new backend route
 
 ## Error Handling Pattern in Components
 

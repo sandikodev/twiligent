@@ -146,7 +146,7 @@ The Workers Free plan allows five cron triggers per account, and this Worker use
 
 2. Run the job in that branch of `runScheduledJob()`, and add the case to `backend/tests/jobs/scheduled.test.ts`. A new trigger, when there is a slot, also needs its expression in `wrangler.toml` and a constant in `scheduled.ts`.
 
-3. Implement the job as a service method (a new service is wired in `backend/container.ts`). It receives repositories and the cron's `RequestContext`, logs through `context.log`, and catches per-item failures so one bad record does not stop the run. Add a test in `backend/tests/services/` and run `npm run typecheck`
+3. Implement the job as a service method (a new service is wired in `backend/container.ts`). It receives repositories and the cron's `RequestContext`, logs through `context.log`, and catches per-item failures so one bad record does not stop the run. Add a test in `backend/tests/services/` and run `bun run typecheck`
 
 4. Update `docs/architecture/backend/CRON.md` (this file)
 

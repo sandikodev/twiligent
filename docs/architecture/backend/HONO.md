@@ -2,7 +2,7 @@
 
 ## Entry Point: `backend/server.ts`
 
-The backend is a single Hono application exported as a Cloudflare Workers module. `backend/wrangler.toml` points at it with `main = "server.ts"`; Wrangler bundles it and strips the types, and `npm run typecheck` checks them.
+The backend is a single Hono application exported as a Cloudflare Workers module. `backend/wrangler.toml` points at it with `main = "server.ts"`; Wrangler bundles it and strips the types, and `bun run typecheck` checks them.
 
 ```ts
 // the Worker's two entry points: HTTP requests go through the pipeline in app.ts, cron triggers to jobs/
@@ -187,7 +187,7 @@ The Supabase and Redis credentials are read by `database/supabase.ts` and `datab
 
 ## Packages and Tooling
 
-`backend/` is the `twiligent-backend` workspace of the root npm workspaces monorepo. Its `package.json` lists only what the Worker needs:
+`backend/` is the `twiligent-backend` workspace of the root Bun workspaces monorepo. Its `package.json` lists only what the Worker needs:
 
 | Package | Kind | Purpose |
 |---|---|---|
@@ -199,10 +199,10 @@ The Supabase and Redis credentials are read by `database/supabase.ts` and `datab
 
 TypeScript itself, `typescript-eslint` and `@types/node` are root dev dependencies shared by both workspaces.
 
-- Install from the repository root with `npm install`; it fills the single root `node_modules`. Add a backend package with `npm install <pkg> --workspace backend` (new runtime packages need explicit approval, see CLAUDE.md). There is no `backend/package-lock.json`.
-- Workspace scripts: `dev` and `start` run `wrangler dev`, `deploy` runs `wrangler deploy`, `test` runs `node --test "tests/**/*.test.ts"` (Node strips the types), `typecheck` runs `tsc -p tsconfig.json && tsc -p tests/tsconfig.json`. From the root, `npm run dev:backend` starts the Worker alone, `npm run dev` starts it with Vite, `npm test` runs the backend tests before the frontend ones, and `npm run typecheck` checks every project.
+- Install from the repository root with `bun install`; it fills the single root `node_modules`. Add a backend package with `bun add <pkg> --filter ./backend` (new runtime packages need explicit approval, see CLAUDE.md). There is no `backend/bun.lock`.
+- Workspace scripts: dev and start run wrangler dev, deploy runs wrangler deploy, test runs bun test tests/ (Bun executes TypeScript directly), and typecheck checks source and tests. From the root, bun run dev:backend starts the Worker, bun run dev starts it with Vite, bun run test runs all workspaces, and bun run typecheck checks every project.
 - TypeScript: `backend/tsconfig.json` extends the root `tsconfig.base.json`, checks the Worker source with `@cloudflare/workers-types` only (no DOM, no Node), and excludes `tests/`. `backend/tests/tsconfig.json` checks the tests and the source they import, adding the Node types. Relative imports name the file with its `.ts` extension, because Node loads the same files in tests.
 - `wrangler dev` reloads on save, so there is no nodemon or other watcher.
-- Lint is the root `eslint.config.mjs`: backend source gets the ESLint and `typescript-eslint` recommended rules with service worker globals (the Worker runs on the web platform, not Node), and `backend/tests/` gets Node globals. Run `npm run lint` from the root.
+- Lint is the root `eslint.config.mjs`: backend source gets the ESLint and `typescript-eslint` recommended rules with service worker globals (the Worker runs on the web platform, not Node), and `backend/tests/` gets Node globals. Run `bun run lint` from the root.
 - Formatting follows the root `.prettierrc.json` and `.editorconfig`: 4-space indentation in `backend/`, single quotes, semicolons, 120 columns.
 - Tests and fixtures live in `backend/tests/`, outside the source folders, so Wrangler never bundles them. See `docs/workflows/TESTING.md`.

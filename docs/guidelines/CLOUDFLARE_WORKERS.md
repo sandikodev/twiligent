@@ -34,7 +34,7 @@ The Workers runtime does not have Node.js built-ins. These are unavailable:
 - `crypto` module - use Web Crypto API (`crypto.subtle`)
 - `require()` - use ESM `import`
 
-`backend/tsconfig.json` does not load the Node types, so `npm run typecheck` reports Node globals in Worker source as errors. Tests in `backend/tests/` run under Node and get the Node types from `backend/tests/tsconfig.json`.
+`backend/tsconfig.json` does not load the Node types, so `bun run typecheck` reports Node globals in Worker source as errors. Tests in `backend/tests/` run under Node and get the Node types from `backend/tests/tsconfig.json`.
 
 **Web APIs available in Workers:**
 - `fetch()` - for HTTP calls
@@ -121,11 +121,11 @@ This pattern is used in `backend/lib/oauthState.ts` for OAuth state tokens.
 
 ## Local Development
 
-From the repository root, after a single `npm install` there:
+From the repository root, after a single `bun install` there:
 
 ```bash
-npm run dev:backend   # wrangler dev in backend/; reads backend/.dev.vars for secrets
-npm run dev           # the Worker and the Vite dev server together
+bun run dev:backend   # wrangler dev in backend/; reads backend/.dev.vars for secrets
+bun run dev           # the Worker and the Vite dev server together
 ```
 
 The Worker runs at `http://localhost:8787` during local development and reloads on save; no separate file watcher is needed.
@@ -134,12 +134,12 @@ The Worker runs at `http://localhost:8787` during local development and reloads 
 
 ```bash
 cd backend
-npx wrangler deploy
+bunx wrangler deploy
 ```
 
-`npx wrangler` runs the Wrangler version pinned in the root `package-lock.json`.
+`bunx wrangler` runs the Wrangler version pinned in the root `bun.lock`.
 
-Run `npm run typecheck` from the root first, because Wrangler does not check types.
+Run `bun run typecheck` from the root first, because Wrangler does not check types.
 
 Or push to `main` with changes in `backend/`, `shared/`, `tsconfig.base.json` or the root package files - `deploy-backend.yml` type-checks and tests the backend, then deploys it.
 

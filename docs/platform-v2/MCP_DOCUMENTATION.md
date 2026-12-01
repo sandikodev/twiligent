@@ -211,7 +211,7 @@ The token is an HMAC over the user id, the tool name, the arguments (in any key 
 
 ## Local development
 
-1. `npm run dev` starts the Worker on `http://localhost:8787`; the endpoint is `http://localhost:8787/mcp`.
+1. `bun run dev` starts the Worker on `http://localhost:8787`; the endpoint is `http://localhost:8787/mcp`.
 2. Sign in to the local app, create a token in Settings, Claude.
 3. Try it with the MCP Inspector (`npx @modelcontextprotocol/inspector`, transport Streamable HTTP, header `Authorization: Bearer twl_...`) or with curl:
 
@@ -226,7 +226,7 @@ Tests: `backend/tests/lib/mcp/`, `backend/tests/services/mcpService.test.ts`, `m
 
 ## Deployment
 
-1. Apply the migrations (`npm run db:push`, then `npm run db:schema`): `mcp_access_tokens`, `mcp_client_grants` and the wider `audit_events` subject check.
+1. Apply the migrations (`bun run db:push`, then `bun run db:schema`): `mcp_access_tokens`, `mcp_client_grants` and the wider `audit_events` subject check.
 2. Set `TOKEN_ENCRYPTION_KEY` with `wrangler secret put TOKEN_ENCRYPTION_KEY`, then deploy the Worker.
 3. For Claude's apps: in the Supabase dashboard, Authentication, OAuth Server, turn the server on, allow dynamic client registration, set the authorization path to `/oauth/consent`; then `wrangler secret put MCP_OAUTH_ENABLED` with `true` and deploy.
 

@@ -9,14 +9,14 @@ Both schedulers follow the same rules from `backend/lib/scheduledPublishing.ts`:
 ## System A: Cloudflare Worker Cron
 
 **Trigger:** the `*/5 * * * *` cron in `wrangler.toml`, on its runs at minutes 0, 15, 30 and 45 (`cronPlan()`; the other five minute runs reconcile the comment reply queue)  
-**Handler:** `backend/jobs/scheduled.ts` -> `runScheduledJob()` -> `scheduledPublisher.publishDue()` in `backend/services/scheduledPublisher.ts`  
+**Handler:** `backend/jobs/scheduled.ts` -> `runScheduledJob()` -> `scheduledPublisher.publishDue()` in `backend/services/scheduledPublisher.ts`
 **Deadline:** 14 minutes (the cron context's signal, under the Worker's 15 minute limit for scheduled events)  
 **Supabase client:** service-role (created from Worker env)
 
 ## System B: GitHub Actions
 
 **Trigger:** `publish-scheduled.yml` workflow -> `schedule: cron('7,22,37,52 * * * *')`, one run at a time (`concurrency: publish-scheduled`, not cancelled), `timeout-minutes: 14`  
-**Handler:** `scripts/publish-scheduled.ts` (standalone TypeScript run directly by Node 24 with type stripping, zero npm deps). It imports `backend/lib/scheduledPublishing.ts` by relative path; that file imports nothing at runtime. Instagram calls stop at 12 minutes so every claimed post still gets its outcome saved before the job limit.  
+**Handler:** `scripts/publish-scheduled.ts` (standalone TypeScript run directly with Bun, with no runtime package dependencies). It imports `backend/lib/scheduledPublishing.ts` by relative path; that file imports nothing at runtime. Instagram calls stop at 12 minutes so every claimed post still gets its outcome saved before the job limit.
 **Supabase client:** direct REST API calls using `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` GitHub secrets
 
 ### GitHub timing
@@ -142,7 +142,7 @@ The due and stale lists are served by two partial indexes, `scheduled_posts_due_
 ## Configuration Requirements
 
 ### Database
-- `scheduled_posts` needs the `claimed_at` and `attempts` columns, the `merge_scheduled_post` function and the two partial indexes. All come from the migrations in `supabase/migrations/`: run `npm run db:push` before deploying the code. The baseline migration also marks posts stuck in `publishing` with no claim as `failed`.
+- `scheduled_posts` needs the `claimed_at` and `attempts` columns, the `merge_scheduled_post` function and the two partial indexes. All come from the migrations in `supabase/migrations/`: run `bun run db:push` before deploying the code. The baseline migration also marks posts stuck in `publishing` with no claim as `failed`.
 - A post can only name one of its owner's Instagram accounts. `POST /api/scheduled-posts` loads the account with `findForUser` and answers 404 `Instagram account not found` for another user's, a missing or a non-Instagram account (400 when it has no token), and the composite foreign key `(account_id, user_id)` refuses such a row in the database. Removing an account removes its scheduled posts.
 
 ### For Worker Cron (System A)

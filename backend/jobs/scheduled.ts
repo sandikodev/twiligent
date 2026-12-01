@@ -92,35 +92,52 @@ export async function dailyStep(context: RequestContext, step: string, work: () 
 // the cron entry point: the same services the API uses, built from the Worker env instead of a request
 export async function runScheduledJob(cron: string, env: Env, scheduledTime = Date.now()): Promise<void> {
     const context = cronContext(cron);
-    // nothing can run without the database, so the log says which secret is missing instead of a client error
-    const missing = missingCoreSecrets(env);
-    if (missing.length > 0) {
-        context.log.error('cron run skipped', { reason: coreSecretsMessage(missing) });
-        return;
-    }
-    const clients = { supabase: getSupabase(env), redis: getRedis(env), rateLimitRedis: getRateLimitRedis(env) };
-    const services = createServices(clients, readConfig(env), context);
-    const started = Date.now();
-
     const plan = cronPlan(cron, scheduledTime);
-    if (plan === 'dispatch') {
-        await dispatch(services, context);
-    } else if (plan === 'publish') {
-        const run = await services.scheduledPublisher.publishDue();
-        context.log.info('scheduled publish run', { processed: run.processed, failed: run.errors.length });
-        await attachPostAutomations(services, context);
-    } else if (plan === 'youtube') {
-        const run = await services.youtubeRunner.run({ subrequests: FREE_PLAN_SUBREQUESTS, timeBudgetMs: YOUTUBE_RUN_MS });
-        if (run.jobId) context.log.info('youtube upload run', { jobId: run.jobId, state: run.state, chunks: run.chunks, subrequests: run.subrequests });
-    } else if (plan === 'reconcile') {
-        await services.automationReconciler.run();
-        await attachPostAutomations(services, context);
-    } else if (plan === 'daily') {
-        await dailyStep(context, 'token refresh', () => services.tokenRefresh.refreshExpiringInstagramTokens());
-        await dailyStep(context, 'retention purge', () => services.retention.purge(Date.now(), { commentBatches: RETENTION_BATCHES }));
-    } else {
-        context.log.warn('no job for this cron', { cron });
-        return;
+    let phase = 'configuration';
+
+    try {
+        const missing = missingCoreSecrets(env);
+        if (missing.length > 0) {
+            context.log.error('cron run skipped', { reason: coreSecretsMessage(missing) });
+            return;
+        }
+
+        phase = 'client initialization';
+        const clients = { supabase: getSupabase(env), redis: getRedis(env), rateLimitRedis: getRateLimitRedis(env) };
+        phase = 'service wiring';
+        const services = createServices(clients, readConfig(env), context);
+        const started = Date.now();
+
+        if (plan === 'dispatch') {
+            phase = 'automation dispatch';
+            await dispatch(services, context);
+        } else if (plan === 'publish') {
+            phase = 'scheduled publishing';
+            const run = await services.scheduledPublisher.publishDue();
+            context.log.info('scheduled publish run', { processed: run.processed, failed: run.errors.length });
+            phase = 'post automation attachment';
+            await attachPostAutomations(services, context);
+        } else if (plan === 'youtube') {
+            phase = 'YouTube upload';
+            const run = await services.youtubeRunner.run({ subrequests: FREE_PLAN_SUBREQUESTS, timeBudgetMs: YOUTUBE_RUN_MS });
+            if (run.jobId) context.log.info('youtube upload run', { jobId: run.jobId, state: run.state, chunks: run.chunks, subrequests: run.subrequests });
+        } else if (plan === 'reconcile') {
+            phase = 'automation reconciliation';
+            await services.automationReconciler.run();
+            phase = 'post automation attachment';
+            await attachPostAutomations(services, context);
+        } else if (plan === 'daily') {
+            phase = 'daily token refresh';
+            await dailyStep(context, 'token refresh', () => services.tokenRefresh.refreshExpiringInstagramTokens());
+            phase = 'daily retention purge';
+            await dailyStep(context, 'retention purge', () => services.retention.purge(Date.now(), { commentBatches: RETENTION_BATCHES }));
+        } else {
+            context.log.warn('no job for this cron', { cron });
+            return;
+        }
+        if (plan !== 'dispatch') context.log.info('cron run finished', { plan, durationMs: Date.now() - started });
+    } catch (err) {
+        context.log.error('cron run failed', { plan, phase, scheduledTime, ...errorFields(err) });
+        throw err;
     }
-    if (plan !== 'dispatch') context.log.info('cron run finished', { plan, durationMs: Date.now() - started });
 }

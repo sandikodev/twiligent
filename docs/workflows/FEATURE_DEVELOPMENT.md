@@ -84,7 +84,7 @@ Before creating new patterns, check:
 ## Phase 4: Implement
 
 **Step 11 - Implement in this order:**  
-1. DB schema changes (if any): a migration from `npm run db:new <verb>_<object>` and its rollback in `supabase/rollbacks/`, one entity per file (a table, its access, a trigger, an index or a function) - see `docs/features/NEW_DATABASE_TABLE.md`
+1. DB schema changes (if any): a migration from `bun run db:new <verb>_<object>` and its rollback in `supabase/rollbacks/`, one entity per file (a table, its access, a trigger, an index or a function) - see `docs/features/NEW_DATABASE_TABLE.md`
 2. Types: request, response and entity shapes in `shared/types/` (types only, no runtime code); see `docs/guidelines/TYPESCRIPT.md`
 3. Backend: `validators/` parsers for new request bodies and query strings
 4. Backend: `repositories/` additions (new query methods; user-scoped ones end in `ForUser`)
@@ -96,7 +96,7 @@ Before creating new patterns, check:
 10. Frontend: `layout/navigation.ts` (if new page needs a nav entry)
 11. Tests for new pure logic, in the workspace's `tests/` folder at the path that mirrors the source file (`backend/routes/accountRoutes.ts` -> `backend/tests/routes/accountRoutes.test.ts`, `backend/services/youtube/youtubeChannels.ts` -> `backend/tests/services/youtube/youtubeChannels.test.ts`, `frontend/src/lib/accounts.ts` -> `frontend/tests/lib/accounts.test.ts`); see `docs/workflows/TESTING.md`
 
-If the feature needs a new npm package (approval required, see CLAUDE.md), add it to the workspace that uses it from the repository root: `npm install <pkg> --workspace backend`, `--workspace frontend` or `--workspace site`. Never run `npm install` inside `backend/`, `frontend/` or `site/`; the root `package-lock.json` is the only lockfile.
+If the feature needs a new package dependency (approval required, see CLAUDE.md), add it to the workspace that uses it from the repository root: `bun add <pkg> --filter ./backend`, `--filter ./frontend` or `--filter ./site`. Never run `bun install` inside `backend/`, `frontend/` or `site/`; the root `bun.lock` is the only lockfile.
 
 **Step 12 - Eliminate duplication**  
 After implementing, look for logic that duplicates something that already existed. Extract it into the appropriate shared location (`repositories/`, `services/`, `lib/analyticsMath.ts`, `utils/formatters.ts`, shared components).
@@ -108,19 +108,19 @@ After implementing, look for logic that duplicates something that already existe
 **Step 13 - Type check and build verification**  
 Run from the repository root:
 ```bash
-npm run typecheck  # every TypeScript project must type-check
-npm run build  # the app and the public site must build without errors
-npm test       # backend, frontend and site unit tests must pass
-npm run dev    # Worker (8787) and Vite (5173) must both start without errors
-npm run dev:site  # the public site, when the change touches site/
-npm run db:check  # when the change has a migration: lists what db:push would apply
+bun run typecheck  # every TypeScript project must type-check
+bun run build  # the app and the public site must build without errors
+bun run test       # backend, frontend and site unit tests must pass
+bun run dev    # Worker (8787) and Vite (5173) must both start without errors
+bun run dev:site  # the public site, when the change touches site/
+bun run db:check  # when the change has a migration: lists what db:push would apply
 ```
 
-A change with a migration is applied with `npm run db:push` before its pull request is merged, and `npm run db:status` must then show every migration applied; `npm run db:schema` then refreshes `supabase/schemas/`, which goes in the same pull request. CI never touches the database; it only runs `backend/tests/database/migrations.test.ts`, which checks the files. See `docs/workflows/DEPLOYMENT.md` (Database Changes).
+A change with a migration is applied with `bun run db:push` before its pull request is merged, and `bun run db:status` must then show every migration applied; `bun run db:schema` then refreshes `supabase/schemas/`, which goes in the same pull request. CI never touches the database; it only runs `backend/tests/database/migrations.test.ts`, which checks the files. See `docs/workflows/DEPLOYMENT.md` (Database Changes).
 
 **Step 14 - Lint**  
 ```bash
-npm run lint   # one ESLint run over backend, frontend, site, tests and scripts
+bun run lint   # one ESLint run over backend, frontend, site, tests and scripts
 ```
 Lint must report 0 problems; CI fails otherwise.
 

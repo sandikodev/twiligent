@@ -226,4 +226,4 @@ See `docs/features/NEW_API_ENDPOINT.md` for the complete workflow.
 5. Add one line to the feature's route table in `backend/routes/`; a new table is added to the list in `routes/index.ts`
 6. Wire a new service or repository in `backend/container.ts`
 7. Update `docs/architecture/backend/ROUTES.md` (this file)
-8. Update `frontend/src/services/api.ts` with corresponding frontend methods that return the shared types, then run `npm run typecheck`
+8. Update `frontend/src/services/api.ts` with corresponding frontend methods that return the shared types, then run `bun run typecheck`

@@ -4,7 +4,7 @@
 
 ### Success responses
 
-Every response body has a TypeScript type in `shared/types/` (`domain.ts`, `youtube.ts`, `instagram.ts`, `automation.ts`). The controller checks the object it returns with `satisfies`, and the matching `api.ts` method returns the same type, so a change to a response shape is caught by `npm run typecheck` on both sides.
+Every response body has a TypeScript type in `shared/types/` (`domain.ts`, `youtube.ts`, `instagram.ts`, `automation.ts`). The controller checks the object it returns with `satisfies`, and the matching `api.ts` method returns the same type, so a change to a response shape is caught by `bun run typecheck` on both sides.
 
 Most endpoints return the data directly as a JSON object or array:
 

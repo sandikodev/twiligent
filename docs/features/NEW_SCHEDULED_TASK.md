@@ -7,9 +7,9 @@ A scheduled task runs on a recurring schedule without user interaction. Options 
 | Mechanism | When to use |
 |---|---|
 | **Cloudflare Worker cron** | Low latency, needs access to Supabase/Redis, runs every 15 min minimum |
-| **GitHub Actions workflow** | Needs Node.js APIs (file system, npm packages), long-running, can run on custom schedule |
+| **GitHub Actions workflow** | Needs packages or a run time budget beyond a Worker cron |
 
-Both are TypeScript: the Worker handler is bundled by Wrangler, and a workflow script is a `.ts` file that Node 24 runs directly by stripping the types.
+Both use TypeScript: Wrangler bundles the Worker handler, and GitHub Actions runs workflow scripts directly with Bun.
 
 For most tasks: use the Cloudflare Worker cron first. It's simpler and doesn't require managing GitHub secrets.
 
@@ -89,12 +89,12 @@ On an account with a free slot, or on Workers Paid (250 triggers), a job may get
 crons = ["* * * * *", "*/5 * * * *", "0 0 * * *", "30 3 * * *"]
 ```
 
-Every cron trigger calls the same `scheduled()` handler exported from `backend/server.ts`, which hands the expression to `runScheduledJob()`. Add a constant for the new expression in `backend/jobs/scheduled.ts`, return a new plan for it from `cronPlan()`, and run the job in that branch. `event.cron` is the exact cron string from `wrangler.toml`, so the strings must match character for character; `backend/tests/jobs/scheduled.test.ts` checks the list. `server.ts` already wraps the job in `ctx.waitUntil()`, and the cron context gives it a `cron-` request id and a 14 minute deadline. Add a test in `backend/tests/services/` with fake repositories or the fake Supabase client (see `tokenRefreshService.test.ts`), and run `npm run typecheck` before deploying.
+Every cron trigger calls the same `scheduled()` handler exported from `backend/server.ts`, which hands the expression to `runScheduledJob()`. Add a constant for the new expression in `backend/jobs/scheduled.ts`, return a new plan for it from `cronPlan()`, and run the job in that branch. `event.cron` is the exact cron string from `wrangler.toml`, so the strings must match character for character; `backend/tests/jobs/scheduled.test.ts` checks the list. `server.ts` already wraps the job in `ctx.waitUntil()`, and the cron context gives it a `cron-` request id and a 14 minute deadline. Add a test in `backend/tests/services/` with fake repositories or the fake Supabase client (see `tokenRefreshService.test.ts`), and run `bun run typecheck` before deploying.
 
 ### Step 4: Test Locally
 
 ```bash
-cd backend && npx wrangler dev --test-scheduled
+cd backend && bunx wrangler dev --test-scheduled
 # Trigger manually:
 curl "http://localhost:8787/__scheduled?cron=30+3+*+*+*"
 ```
@@ -102,7 +102,7 @@ curl "http://localhost:8787/__scheduled?cron=30+3+*+*+*"
 ### Step 5: Deploy
 
 ```bash
-cd backend && npx wrangler deploy
+cd backend && bunx wrangler deploy
 ```
 
 Cron triggers deploy with the Worker. Verify in the Cloudflare dashboard -> Workers -> Triggers -> Cron.
@@ -112,13 +112,13 @@ Cron triggers deploy with the Worker. Verify in the Cloudflare dashboard -> Work
 ## Option B: Add a New GitHub Actions Workflow
 
 Use this when:
-- The task requires npm packages not bundled in the Worker
+- The task requires packages not bundled in the Worker
 - The task runs infrequently (daily or less) and GitHub's 5-minute minimum interval is fine
 - The task needs to run long (Worker CPU limit is 50ms per request; cron CPU limit is up to 30 seconds)
 
 ### Step 1: Write the script
 
-Create `scripts/my-task.ts`. `scripts/tsconfig.json` includes every `scripts/*.ts` file, so `npm run typecheck` checks it with the Node types. Use only erasable TypeScript (no `enum`, no parameter properties) and `import type` for types, because Node runs the file by stripping the types; import shared types by relative path with the extension (`../shared/types/domain.ts`).
+Create scripts/my-task.ts. scripts/tsconfig.json includes every scripts/*.ts file, so bun run typecheck checks it with the Node types. Use only erasable TypeScript (no enum, no parameter properties) and import type for types; Bun runs the script directly. Import shared types by relative path with the extension (../shared/types/domain.ts).
 
 ```ts
 // scripts/my-task.ts
@@ -141,7 +141,7 @@ console.log('Task complete.');
 
 ### Step 2: Create the workflow file
 
-Create `.github/workflows/my-task.yml`:
+Create .github/workflows/my-task.yml:
 
 ```yaml
 name: My Scheduled Task
@@ -155,24 +155,20 @@ jobs:
     run:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
-                  node-version: 24
-                  cache: 'npm'
-                  cache-dependency-path: package-lock.json
-            # one install at the root; @supabase/supabase-js is already in the root lockfile
-            - run: |
-                  npm ci
-                  node scripts/check-platform-packages.ts || (npm ci && node scripts/check-platform-packages.ts)
+                  bun-version-file: .bun-version
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
             - name: Run task
               env:
                   SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
                   SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-              run: node scripts/my-task.ts
+              run: bun scripts/my-task.ts
 ```
 
-Install from the root lockfile with `npm ci` and check the platform packages, as the deploy workflows do. Do not run `npm install <pkg>` in the workflow: at the root it would add the package to the root `package.json`, and there is no lockfile inside `backend/` or `frontend/` to install from. If the script needs a package that is not in the lockfile yet, add it to the workspace that owns it (with approval) and commit the root lockfile. `scripts/publish-scheduled.ts` is the exception by design: it has no dependencies, so its workflow skips the install.
+Install from the root lockfile. Add a package to the workspace that owns it, then commit the root package.json and bun.lock; do not install dependencies inside an individual workspace in CI. scripts/publish-scheduled.ts is the exception by design: it has no runtime package dependencies, so its workflow skips the install.
 
 ### Step 3: Add Required Secrets
 

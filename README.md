@@ -109,13 +109,13 @@ If someone gave you a link to their Twiligent, sign in there. There is nothing t
 
 You need a free Cloudflare account, a free Supabase project and the API keys for the platforms you want. The [self-hosting guide](https://twiligent.ujjwal.fyi/docs/self-host) walks through every key, step by step.
 
-To try it on your own machine first, you need Node.js 22.18 or newer:
+To try it on your own machine first, install Bun 1.3.0 or newer:
 
 ```bash
 git clone https://github.com/spacesdrive/twiligent.git
 cd twiligent
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 The dashboard opens at `http://localhost:5173`. It needs a few keys in `backend/.dev.vars` before it can load data; [Environment variables](https://twiligent.ujjwal.fyi/docs/reference/environment) lists each one.

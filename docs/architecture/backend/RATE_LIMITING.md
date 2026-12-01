@@ -112,7 +112,7 @@ A rate-limited request costs one Redis script call per rule that applies: two fo
 ## Changing a Limit
 
 1. Edit the rule in `backend/lib/rateLimit/rules.ts`. To limit a new route, add it to `QUOTA_ROUTES` or `PUBLISH_ROUTES`.
-2. Run `npm test --workspace backend`. `tests/middleware/rateLimit.test.ts` checks the route matchers.
+2. Run `bun run --cwd backend test`. `tests/middleware/rateLimit.test.ts` checks the route matchers.
 3. Update the table above.
 
 ## Verification

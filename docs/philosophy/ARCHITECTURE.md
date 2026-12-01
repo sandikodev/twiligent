@@ -40,7 +40,7 @@ New platform-specific fields go into the `data jsonb` column on `accounts` or `s
 
 ### 7. Strict TypeScript, stripped rather than compiled
 
-Every layer is TypeScript in `strict` mode, and the API contract lives once in `shared/types/`, used by both the Worker and the frontend. Nothing is compiled ahead of time: Wrangler, Vite and Node strip the types, and `npm run typecheck` gates every deploy and pull request. Only erasable syntax is allowed, so any file can run directly under Node. See `ADR-030` (which replaces `ADR-010`) and `docs/guidelines/TYPESCRIPT.md`.
+Every layer is TypeScript in `strict` mode, and the API contract lives once in `shared/types/`, used by both the Worker and the frontend. Nothing is compiled ahead of time: Wrangler, Vite and Node strip the types, and `bun run typecheck` gates every deploy and pull request. Only erasable syntax is allowed, so any file can run directly under Node. See `ADR-030` (which replaces `ADR-010`) and `docs/guidelines/TYPESCRIPT.md`.
 
 ### 8. One job per layer, one error contract
 

@@ -31,7 +31,7 @@ site/
   vite.config.ts         MDX (before the React plugin), React, Tailwind, docsPlugin, notFoundPage; @ alias to src/
   build/
     docsPlugin.ts        Vite plugin: search index as virtual:docs-search, sitemap.xml and llms.txt in closeBundle
-    genIcons.ts          Writes src/components/icons.tsx from @iconify-json/solar (npm run icons --workspace site)
+    genIcons.ts          Writes src/components/icons.tsx from @iconify-json/solar (bun run --cwd site icons)
     notFoundPage.ts      Vite plugin: copies dist/index.html to dist/404.html, so unknown paths get a real 404 status
   content/docs/          One .mdx file per docs page; folders match the URL (self-host/redis.mdx is /docs/self-host/redis)
   public/
@@ -78,7 +78,7 @@ site/
       motion.ts          useMotionPaused(): the Pause animations choice, kept in data-motion and localStorage
       motionPreference.ts  isPausedValue(): reads the stored choice (pure, tested)
       cn.ts              Class name joiner
-  tests/                 Node tests in docs/ and lib/ (see Tests)
+  tests/                 Bun tests in docs/ and lib/ (see Tests)
 ```
 
 ## Routing
@@ -91,7 +91,7 @@ site/
 | `*` | `MarketingLayout` > `NotFound` | Lazy |
 | `/docs`, `/docs/*` | `DocsLayout` > `DocPage` | Both lazy; `DocPage` reads the slug from the path. `/docs` itself needs the index child, because React Router 7 does not match an empty remainder to the `*` child |
 
-Fallback: `build/notFoundPage.ts` copies the built `index.html` to `dist/404.html`. Cloudflare Pages then answers any path that is not a file with that page and a real 404 status, instead of treating the site as a single-page application, and the router draws `NotFound`. Because of that, `public/_redirects` rewrites `/docs` and `/docs/*` to `/` with status 200, so every docs page still loads with a 200. The target must be `/`, not `/index.html`: Pages answers `/index.html` with its own 308 to `/`, so a rewrite to it never applies (#138). Check a change to these lines with `npx wrangler pages dev dist` from `site/` after a build. A new top-level marketing page needs the same rewrite line, or it would load with a 404 status. A docs path with no content file shows a docs 404 inside the docs frame (with a 200 status, since the rewrite cannot know which slugs exist).
+Fallback: `build/notFoundPage.ts` copies the built `index.html` to `dist/404.html`. Cloudflare Pages then answers any path that is not a file with that page and a real 404 status, instead of treating the site as a single-page application, and the router draws `NotFound`. Because of that, `public/_redirects` rewrites `/docs` and `/docs/*` to `/` with status 200, so every docs page still loads with a 200. The target must be `/`, not `/index.html`: Pages answers `/index.html` with its own 308 to `/`, so a rewrite to it never applies (#138). Check a change to these lines with `bunx wrangler pages dev dist` from `site/` after a build. A new top-level marketing page needs the same rewrite line, or it would load with a 404 status. A docs path with no content file shows a docs 404 inside the docs frame (with a 200 status, since the rewrite cannot know which slugs exist).
 
 Links to the app use the constants in `src/lib/links.ts`: `SIGN_IN_URL` (`https://app.twiligent.ujjwal.fyi/login`) and `SIGN_UP_URL` (the same with `?mode=signup`, which shows the app's sign-up headline and Sign up with Google; an emailed code creates the account). Sign-up and sign-in only exist in the app.
 
@@ -138,7 +138,7 @@ The site uses the Solar icon set (480 Design, CC BY 4.0, credited in `THIRD_PART
 `src/components/icons.tsx` is generated and is not edited by hand. To add an icon:
 
 1. Add a line to the `ICONS` list in `site/build/genIcons.ts`: the component name and the Solar icon name (for example `Calendar: 'calendar-bold'`).
-2. Run `npm run icons --workspace site`.
+2. Run `bun run --cwd site icons`.
 3. Import it from `@/components/icons`.
 
 Each icon draws in `currentColor` at `1em`, so it takes its colour and size from the text beside it.
@@ -163,7 +163,7 @@ The site targets WCAG 2.2 AA. The rules a change must keep:
 1. Create `site/content/docs/<section>/<name>.mdx`, starting with the `export const meta = { title: '...', description: '...' }` line.
 2. Add `{ slug: '<section>/<name>', title: '...', icon: ... }` to the right group in `site/src/docs/nav.ts`. The order in `nav.ts` sets the sidebar order and the previous and next links.
 3. Link to other pages with `/docs/...` paths; the content test checks that each one exists.
-4. Run `npm test --workspace site` and `npm run dev:site` to check the page, its outline and its search results.
+4. Run `bun run --cwd site test` and `bun run dev:site` to check the page, its outline and its search results.
 
 When a page moves or is renamed, update links to it in other pages and in the app (`docsUrl()` calls in `frontend/src`), and add a 301 line for the old path to `site/public/_redirects`. Pages follow `docs/WRITING_STANDARDS.md`: no em or en dashes, which the content test enforces.
 
@@ -193,10 +193,10 @@ The product previews are React components drawn with the site's tokens, never sc
 |---|---|
 | Pages project | `twiligent-site` |
 | Address | `https://twiligent.ujjwal.fyi` |
-| Build | `npm run build --workspace site` (after `npm ci` at the root) |
+| Build | `bun run --cwd site build` (after `bun install --frozen-lockfile` at the root) |
 | Output | `site/dist` (the Vite build plus `404.html`, `sitemap.xml` and `llms.txt`) |
 | Secrets | None in the build; the workflow needs only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` |
-| Workflow | `.github/workflows/deploy-site.yml`, on pushes to `main` that touch `site/**`, `tsconfig.base.json`, the root `package.json` or `package-lock.json`, or the workflow itself |
+| Workflow | `.github/workflows/deploy-site.yml`, on pushes to `main` that touch `site/**`, `tsconfig.base.json`, the root `package.json` or `bun.lock`, or the workflow itself |
 
 `site/public/_redirects` sends the app's old paths on this domain (`/login`, `/accounts`, `/settings`, `/videos`, `/shorts`, `/tracked-content`, `/channel/*`, `/instagram/*` and others) to the same path on `https://app.twiligent.ujjwal.fyi` with a 301; `/upload` and `/publish` go to the app's `/publish`, and `/reels` and `/instagram` to its `/instagram`. The old pages of the platform removed in v2.0.0 (ADR-049) go to the app's Overview, and its old tracked posts path to Tracked content. It also rewrites `/docs` and `/docs/*` to `/` with a 200 (see Routing). In the other direction, the app's `/docs/*` route sends old docs links to the same page here. `site/public/_headers` stops other sites from framing the pages and sets the other response headers listed in `PAGES.md` (Response Headers). See `docs/architecture/cloudflare/PAGES.md`, `docs/architecture/cloudflare/CI_CD.md` and `docs/workflows/DEPLOYMENT.md`.
 
@@ -207,11 +207,11 @@ The product previews are React components drawn with the site's tokens, never sc
 | `site/tsconfig.json` | `site/src`: DOM lib, `jsx: react-jsx`, `vite/client` and `mdx` types, `@/*` path |
 | `site/tsconfig.node.json` | `vite.config.ts`, `build/`, `tests/`: Node types |
 
-`npm run typecheck --workspace site` runs both. MDX files are not type-checked. In `eslint.config.mjs`, `site/**` gets the React hooks and React Refresh rules with browser globals, and `vite.config.ts`, `build/**` and `tests/**` get Node globals.
+`bun run --cwd site typecheck` runs both. MDX files are not type-checked. In `eslint.config.mjs`, `site/**` gets the React hooks and React Refresh rules with browser globals, and `vite.config.ts`, `build/**` and `tests/**` get Node globals.
 
 ## Tests
 
-`npm test --workspace site` runs `node --test "tests/**/*.test.ts"`:
+`bun run --cwd site test` runs `bun test "tests/**/*.test.ts"`:
 
 | Test | Checks |
 |---|---|
@@ -222,12 +222,12 @@ The product previews are React components drawn with the site's tokens, never sc
 | `tests/lib/format.test.ts` | Full numbers get separators, short numbers use K and M and drop a zero decimal, rates keep one decimal |
 | `tests/homeRedirect.test.ts` | Runs the signed-in script from `index.html`: the home page opens the app only with `twiligent_signed_in=1`, and docs and other paths never redirect |
 
-`content.test.ts` reads `nav.ts` as text, because `nav.ts` imports the generated JSX icons, which Node cannot load. The root `npm test`, `npm run typecheck` and `npm run build` include the site, so `ci.yml` checks it on every pull request.
+`content.test.ts` reads `nav.ts` as text, because `nav.ts` imports the generated JSX icons, which the content-only test avoids importing. The root `bun run test`, `bun run typecheck` and `bun run build` include the site, so `ci.yml` checks it on every pull request.
 
 ## Local Development
 
 ```bash
-npm run dev:site
+bun run dev:site
 ```
 
-This starts Vite for the site alone. It does not need the Worker or any environment file. `npm run preview --workspace site` serves a production build from `site/dist`.
+This starts Vite for the site alone. It does not need the Worker or any environment file. `bun run --cwd site preview` serves a production build from `site/dist`.

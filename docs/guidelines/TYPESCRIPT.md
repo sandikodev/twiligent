@@ -4,7 +4,7 @@ Start with `docs/guidelines/CODE_STYLE.md`, which shows how code reads across th
 
 The whole project is TypeScript in `strict` mode: the Worker (`backend/`), the React app (`frontend/`), the public site (`site/`), the shared API types (`shared/types/`), the scheduled publisher (`scripts/`) and every test. These rules apply everywhere.
 
-Nothing compiles TypeScript to JavaScript ahead of time. Wrangler and Vite strip the types while bundling, and Node strips them when it runs the tests and the publisher script. Type checking is a separate step, `npm run typecheck`, which CI runs before every deploy.
+Nothing compiles TypeScript to JavaScript ahead of time. Wrangler and Vite strip types while bundling; Bun runs tests and the publisher script directly. Type checking is separate, bun run typecheck, and CI runs it before every deploy.
 
 ## Compiler Settings
 
@@ -21,16 +21,16 @@ Shared settings live in `tsconfig.base.json` at the root; each project extends i
 | `site/tsconfig.node.json` | `site/vite.config.ts`, `site/build`, `site/tests` | `node` types |
 | `scripts/tsconfig.json` | `scripts/` | `node` types |
 
-`npm run typecheck` at the root runs all of them. The project uses TypeScript 6.0: TypeScript 7 (the native compiler) is not yet supported by `typescript-eslint`.
+`bun run typecheck` at the root runs all of them. The project uses TypeScript 6.0: TypeScript 7 (the native compiler) is not yet supported by `typescript-eslint`.
 
 ## Syntax That Can Be Stripped
 
-Because Node runs `.ts` files by removing the types, only syntax that can be erased is allowed (`erasableSyntaxOnly` enforces it):
+Project .ts files run directly under Bun or are bundled by Wrangler and Vite, so only erasable TypeScript syntax is allowed (erasableSyntaxOnly enforces it):
 
 - No `enum`. Use a union of string literals, or an object with `as const`.
 - No `namespace` with runtime code, no parameter properties (`constructor(private x)`), no `import x = require()`.
 - Type-only imports use `import type { X }` or `import { type X }`. `verbatimModuleSyntax` makes this an error otherwise, and without it Node would try to import a value that does not exist.
-- Relative imports name the file with its extension: `import { safeAccount } from '../lib/safeAccount.ts'`. The frontend's `@/` imports stay extensionless because Vite resolves them; files imported by Node tests (see `docs/workflows/TESTING.md`) use relative `.ts` imports only.
+- Relative imports name the file with its extension: `import { safeAccount } from '../lib/safeAccount.ts'`. The frontend's `@/` imports stay extensionless because Vite resolves them; files imported by Bun tests (see `docs/workflows/TESTING.md`) use relative `.ts` imports only.
 
 ## Where Types Live
 
@@ -44,7 +44,7 @@ Because Node runs `.ts` files by removing the types, only syntax that can be era
 | Raw payloads from YouTube and Instagram | The platform module that parses them (`YouTubeApiVideo` in `services/youtube/youtubeApi.ts`) |
 | Props, hook results, local state | The component or hook file, exported when another file needs it |
 
-`shared/types` holds types only. It never imports runtime code, so either app can import it with `import type` and nothing from it reaches a bundle. The backend imports it by relative path (`../../shared/types/domain.ts`), the frontend by alias (`@shared/types/domain.ts`), except files that Node tests import, which use the relative path.
+`shared/types` holds types only. It never imports runtime code, so either app can import it with `import type` and nothing from it reaches a bundle. The backend imports it by relative path (`../../shared/types/domain.ts`), the frontend by alias (`@shared/types/domain.ts`), except files that Bun tests import, which use the relative path.
 
 `scripts/` installs no packages, so a script may import only `shared/types` (with `import type`) and import-free helpers from `backend/lib/` by relative path. `scripts/publish-scheduled.ts` imports `../backend/lib/scheduledPublishing.ts` this way, so both schedulers follow one copy of the lease, retry and container rules. Such a helper imports nothing at runtime (only `import type`), uses no Worker or Node API, and says in its first comment that a script imports it. `scripts/tsconfig.json` checks it through the import.
 
@@ -102,7 +102,7 @@ export default function ChannelHeader({ account, onRefresh }: ChannelHeaderProps
 
 - Every component that receives props has a `<Component>Props` interface; children are `React.ReactNode`, icons are `LucideIcon`.
 - Hooks that return several values export their result type: `export type BulkQueue = ReturnType<typeof useBulkQueue>`.
-- shadcn components in `components/ui` follow the official base-nova TypeScript sources; `components.json` sets `tsx: true`, so `npx shadcn add` writes TypeScript.
+- shadcn components in `components/ui` follow the official base-nova TypeScript sources; `components.json` sets `tsx: true`, so `bunx shadcn add` writes TypeScript.
 - `api.ts` methods return the shared response types. Pages use those types instead of restating them.
 
 ## Module System
@@ -203,9 +203,9 @@ The tooling config lives once at the repository root and covers every workspace:
 | `eslint.config.mjs` | ESLint flat config. Every `.ts`/`.tsx` file: ESLint recommended plus `typescript-eslint` recommended (`no-explicit-any` is an error). Frontend and site: React hooks and React Refresh rules with browser globals. Backend: service worker globals (the Worker has no Node APIs). Tests, `scripts/`, `vite.config.ts` and `site/build/`: Node globals. |
 | `tsconfig.base.json` | Shared compiler settings; see Compiler Settings above |
 | `.prettierrc.json` | Single quotes, semicolons, trailing commas, `arrowParens: "avoid"`, 120 columns, 2-space indentation, 4 spaces in `backend/` |
-| `.prettierignore` | Skips `node_modules`, build output, `package-lock.json`, the shadcn files in `frontend/src/components/ui`, the backend golden snapshots and Markdown |
+| `.prettierignore` | Skips `node_modules`, build output, `bun.lock`, the shadcn files in `frontend/src/components/ui`, the backend golden snapshots and Markdown |
 | `.editorconfig` | Editor defaults: UTF-8, 2-space indentation, 4 in `backend/`, final newline, trimmed trailing whitespace except in Markdown |
 
-- Run `npm run typecheck` and `npm run lint` from the root before every commit. Unused variables are errors; in the backend, prefix an intentionally unused variable or argument with `_`.
-- Match the indentation and quote style of the file you edit. `npm run format` applies Prettier to the whole repository and belongs in its own commit when it is run.
+- Run `bun run typecheck` and `bun run lint` from the root before every commit. Unused variables are errors; in the backend, prefix an intentionally unused variable or argument with `_`.
+- Match the indentation and quote style of the file you edit. `bun run format` applies Prettier to the whole repository and belongs in its own commit when it is run.
 - Do not add per-app ESLint, Prettier or base TypeScript settings. Change the root config instead, and update this section and `docs/workflows/TESTING.md`.

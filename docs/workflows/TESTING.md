@@ -2,19 +2,19 @@
 
 ## Current State
 
-Most testing is manual. The backend, the frontend and the public site each have unit tests for pure logic using Node's built-in test runner (no dependencies). Broader coverage is a known gap - see ROADMAP.md.
+Most testing is manual. The backend, frontend and public site use Bun's test runner for unit tests of pure logic. Broader coverage is a known gap - see ROADMAP.md.
 
 Run every test and the type check from the repository root:
 
 ```bash
-npm test                            # backend, frontend, then site
-npm test --workspace backend        # backend only
-npm test --workspace frontend       # frontend only
-npm test --workspace site           # site only
-npm run typecheck                   # every TypeScript project
+bun run test                            # backend, frontend, then site
+bun run --cwd backend test        # backend only
+bun run --cwd frontend test       # frontend only
+bun run --cwd site test           # site only
+bun run typecheck                   # every TypeScript project
 ```
 
-Each workspace's `test` script is `node --test "tests/**/*.test.ts"`. The tests are TypeScript: Node strips the types and runs the files directly, which needs Node 22.18 or newer (CI uses Node 24). Node does not check types while it runs them, so a test can pass with a type error; `npm run typecheck` covers the tests too (`backend/tests/tsconfig.json`, `frontend/tsconfig.node.json` and `site/tsconfig.node.json`).
+Each workspace's test script runs bun test tests/. Bun runs TypeScript directly but does not check its types, so a test can pass with a type error; bun run typecheck covers the tests too (backend/tests/tsconfig.json, frontend/tsconfig.node.json and site/tsconfig.node.json).
 
 ### Test layout
 
@@ -80,9 +80,9 @@ Tests never sit next to source files. Each workspace has a `tests/` folder that 
 
 Backend tests are in `backend/tests/database`, `backend/tests/jobs`, `backend/tests/lib`, `backend/tests/middleware`, `backend/tests/repositories`, `backend/tests/routes`, `backend/tests/services` (with `youtube/` and `instagram/` for the platform modules) and `backend/tests/validators`. A route test is named after its route table (`accountRoutes.test.ts`) and exercises the whole stack below it: controller, service and repository. Shared test helpers (`fakeSupabase.ts`, `fakeFetch.ts`, `golden.ts`, `routeHarness.ts`, `rowIds.ts`, the per-platform `*Fixtures.ts` data) and the `*.golden.json` snapshots are in `backend/tests/fixtures/`. `fakeSupabase.ts` also answers `rpc()` for the three merge functions, running the same shallow merge on its in-memory rows (with `p_only_status` and the null-user cron form), and sets `updated_at` on every update and upsert as the database trigger does. The fake also answers `in`, `gte`, `gt` and `limit` (rows come back in stored order, so a test seeds them in the order it expects), inserts and upserts of several rows, and `ignoreDuplicates` upserts that return only the new rows; `fakeSupabase(rows, rpcHandlers)` runs any other database function the test supplies. `fakeFetch.ts` replies can carry headers. `mockRowIds()` in `rowIds.ts` replaces `crypto.randomUUID()` with numbered UUIDs, so the ids in responses and golden snapshots stay the same between runs. Wrangler only bundles files reachable from `server.ts`, so nothing in `backend/tests/` ships in the Worker.
 
-Frontend tests cover shared helpers in `src/lib/` and `src/utils/` (hold-to-confirm timing, command palette ranking, library filtering and paging, platform helpers, and a check that every Lucide icon imported in `src` exists) and page helpers in `src/features/**`, such as `features/analytics/overview/overviewStats.ts`. A testable helper is a plain `.ts` file with no JSX and no `@/` or `@shared/` imports, and its imports of project files (including `shared/types`) are relative paths that end in `.ts`, so Node can load it directly. It uses only erasable TypeScript (no `enum`, no parameter properties) and `import type` for types. This rule lives here, so helper files do not repeat it in a header comment.
+Frontend tests cover shared helpers in `src/lib/` and `src/utils/` (hold-to-confirm timing, command palette ranking, library filtering and paging, platform helpers, and a check that every Lucide icon imported in `src` exists) and page helpers in `src/features/**`, such as `features/analytics/overview/overviewStats.ts`. A testable helper is a plain `.ts` file with no JSX and no `@/` or `@shared/` imports, and its imports of project files (including `shared/types`) are relative paths that end in `.ts`, so Bun can load it directly. It uses only erasable TypeScript (no `enum`, no parameter properties) and `import type` for types. This rule lives here, so helper files do not repeat it in a header comment.
 
-Site tests are in `site/tests/docs/` and `site/tests/lib/`. `chart.test.ts` checks the chart geometry the product previews draw with (the smooth line passes through every point and never overshoots between two), and `format.test.ts` the number formats they show. `content.test.ts` reads the MDX files in `site/content/docs/` and checks that every page in `site/src/docs/nav.ts` has a content file and every content file is in the navigation, that the navigation slugs are unique, that every page starts with `export const meta = { title, description }`, that every link to another docs page points at a page that exists, and that no page uses an em or en dash. It reads `nav.ts` as text, because that file imports the generated JSX icons, which Node cannot load. `searchShared.test.ts` covers `slugify()`, which makes the heading anchors that search results open.
+Site tests are in `site/tests/docs/` and `site/tests/lib/`. `chart.test.ts` checks the chart geometry the product previews draw with (the smooth line passes through every point and never overshoots between two), and `format.test.ts` the number formats they show. `content.test.ts` reads the MDX files in `site/content/docs/` and checks that every page in `site/src/docs/nav.ts` has a content file and every content file is in the navigation, that the navigation slugs are unique, that every page starts with `export const meta = { title, description }`, that every link to another docs page points at a page that exists, and that no page uses an em or en dash. It reads `nav.ts` as text, because that file imports the generated JSX icons, which the content-only test avoids importing. `searchShared.test.ts` covers `slugify()`, which makes the heading anchors that search results open.
 
 Test files import the code under test the same way, by relative path with the `.ts` extension (`../../src/lib/accounts.ts`). Type test fakes narrowly: cast a fake once to the interface it stands in for, rather than using `any`, which is a lint error.
 
@@ -94,7 +94,7 @@ Backend route and cron service tests (`tests/routes/*Routes.test.ts`, `tests/ser
 
 Scheduled publishing recovery has its own tests. `tests/lib/scheduledPublishing.test.ts` covers the shared rules: the 20 minute lease outlasts the 14 minute limit of both schedulers, what a run does for each container status, which Graph API codes count as temporary, when a failure retries or fails, and when the final message says publishing stopped. `tests/repositories/scheduledPostRepository.test.ts` runs the claim against the fake Supabase client: two schedulers claiming the same listed post (only the first gets it, and the claim counts an attempt), which claims are stale and that a takeover must match the expired claim it saw, that a post being published is not deleted, and that an edit only lands while the post is pending. The `scheduled publisher recovery` block in `tests/services/scheduledPublisher.test.ts` runs the whole publisher: a publish reply lost on the way back is checked on Instagram and marked published, an unreadable container status leaves the post claimed, an expired claim is taken over and found published or publishes its ready container, a claim inside its lease is left alone, a passing failure goes back to `pending` and the third fails the post, a run past its deadline claims nothing, and a post taken over after its last attempt is only checked. On the frontend, `tests/features/publishing/scheduleHelpers.test.ts` covers when the overdue alert counts a retried post (from its last claim) and a stuck claim (after the lease and 30 minutes).
 
-The database migrations have their own test. `tests/database/migrations.test.ts` reads `supabase/migrations/` and `supabase/rollbacks/` and checks that every file is named `<14 digit version>_<lowercase name>.sql` with a unique version, that every version is a real UTC date and time as `npm run db:new` writes it, that every name starts with its verb (`baseline`, `create`, `alter`, `add`, `index`, `revoke`, `check`, `replace`, `drop` or `rename`), that every migration and rollback opens with one comment line holding one sentence, that the schema tree in `supabase/schemas/` names the same tables, indexes, functions and triggers as the migrations (replaying every create and drop in order), that the baseline files come before every change, that every change has a rollback with the same name and every rollback has its migration, that the baselines use only `if not exists` for tables, indexes and columns so they can run again, that every function a migration creates revokes execute from `public, anon, authenticated`, that every migration from version 20261016100000 on creates at most one entity (a table, its access, a trigger, an index or a function) and has a rollback that is not empty, and that no file uses an em or en dash. It does not run the SQL; CI has no database. The migrations themselves were checked once on a local Postgres before the first push (ADR-038). The reply queue migrations (20261016120000 to 20261016122500) were checked the same way on a local Postgres with stub Supabase roles: every migration applies, 60 SQL scenario checks pass (among them eight sessions claiming at once, each job claimed by one), and the rollbacks apply in reverse with data present before the migrations apply again.
+The database migrations have their own test. `tests/database/migrations.test.ts` reads `supabase/migrations/` and `supabase/rollbacks/` and checks that every file is named `<14 digit version>_<lowercase name>.sql` with a unique version, that every version is a real UTC date and time as `bun run db:new` writes it, that every name starts with its verb (`baseline`, `create`, `alter`, `add`, `index`, `revoke`, `check`, `replace`, `drop` or `rename`), that every migration and rollback opens with one comment line holding one sentence, that the schema tree in `supabase/schemas/` names the same tables, indexes, functions and triggers as the migrations (replaying every create and drop in order), that the baseline files come before every change, that every change has a rollback with the same name and every rollback has its migration, that the baselines use only `if not exists` for tables, indexes and columns so they can run again, that every function a migration creates revokes execute from `public, anon, authenticated`, that every migration from version 20261016100000 on creates at most one entity (a table, its access, a trigger, an index or a function) and has a rollback that is not empty, and that no file uses an em or en dash. It does not run the SQL; CI has no database. The migrations themselves were checked once on a local Postgres before the first push (ADR-038). The reply queue migrations (20261016120000 to 20261016122500) were checked the same way on a local Postgres with stub Supabase roles: every migration applies, 60 SQL scenario checks pass (among them eight sessions claiming at once, each job claimed by one), and the rollbacks apply in reverse with data present before the migrations apply again.
 
 Comment automation has its own tests. `tests/lib/automationMatching.test.ts` covers whole-word and exact matching, case, look-alike characters, literal punctuation in keywords, and that a comment on one reel never triggers a rule for another. `tests/lib/automationDelivery.test.ts` covers the Graph error classes, backoff with jitter, the cooldown from Meta's usage header, and what is recorded for each answer: accepted, rate limited, blocked, temporary errors up to the fifth try, already replied, a refused token (held), not allowed, no answer (needs review), and a request the runtime refused (not sent). `tests/lib/metaWebhookSignature.test.ts` checks signatures with either secret, changed bodies and malformed headers. `tests/fixtures/fakeAutomationQueue.ts` is an in-memory twin of the claim, reserve and finish functions, following the SQL's rules, and `tests/services/automationProcessor.test.ts` runs the processor against it: two comments at once, three reels with their own rules, two runs competing for the same jobs (each reply sent once), a burst over the batch and per-account fairness, a timeout that is never resent, a run that stopped before and during a send, a rate limit cooling one account while another keeps sending, the hourly and per-person limits, five temporary failures, a rule turned off, a deleted reel, an expired comment, a refused token holding the account, the instance pause, a database failure on one job and on the claim, a cancelled run and one without time for a whole send handing their jobs back unstarted, and a run claiming only what its subrequests pay for. `tests/services/automationWebhookService.test.ts` covers intake: per-reel matching, unmatched comments kept without words, own comments, duplicates within and across notifications, accounts without rules, a failed insert, and the verify token. `tests/repositories/automationCommentRepository.test.ts` pages through comments stored in the same instant without skipping or repeating one, and checks the hand-back of unstarted jobs. `tests/routes/instagramWebhookRoutes.test.ts` runs the public route end to end (challenge, signed comment stored then answered, duplicates, either secret, bad signatures, bad bodies, the 1 MB limit, a missing secret, a database failure), and `tests/routes/automationRoutes.test.ts` the user routes, including every route answering 404 for another user's rule, account or item. `tests/fixtures/metaWebhook.ts` signs notifications the way Meta does. `fakeAutomationQueue.ts` also mirrors the turn-taking claim, follow-ups, expiry and review. `tests/services/automationFollowupProcessor.test.ts` covers followers-only replies: a follower gets the link, someone not following gets a reminder and the second ends the wait, nothing is sent when Instagram cannot say, a lost answer needs review and is never sent again, and two runs at once send each follow-up once. `tests/services/automationReconciler.test.ts` covers a lost reply found in the conversation (accepted, nothing sent) or not found (left for a person), and the expiry and health warning. `tests/lib/automationRules.test.ts`, `automationReview.test.ts` and `automationHealth.test.ts` cover the rule checks, matching a lost reply by its digest and time, and the warning line; `tests/services/instagram/instagramMessaging.test.ts` the send, follow check, conversation read and subscription requests; `tests/repositories/automationFollowupRepository.test.ts` the follow-up database calls. Public replies (ADR-044): `tests/lib/automationPublicReply.test.ts` covers the stable wording per comment, the text bounds, what is recorded for each answer (posted only with an id, a lost answer for review, a deleted comment skipped, a public-only cooldown and a day-long block, retries, a held account, expiry) and when a lost reply goes out again. `tests/services/automationPublicReplyProcessor.test.ts` runs the public processor against the fake queue: posting with the stored text while the private reply is left alone, a failed private reply never repeating the public one and a public retry never repeating the private one, a lost answer never posted again by the dispatch, two runs at once posting each reply once, a rate limit cooling public replies only, one public reply per person and post, the account's hourly limit, a public reply turned off, an interrupted run and the instance pause. `tests/services/automationReconciler.test.ts` also covers a lost public reply found on the second page of replies, sent again once after two full reads, never sent again with a page unread or after a second lost answer, and a read Instagram refuses. `tests/services/instagram/instagramComments.test.ts` covers the reply request, answers without an id, refusals and paging; `tests/routes/instagramWebhookRoutes.test.ts` a rule with both replies end to end, where the private reply fails, the public one is posted and a redelivery sends neither again; `tests/routes/automationRoutes.test.ts` the public reply retry, the refused private retry of a public-only comment, and public-only rules. The SQL functions cannot run in Node; they were checked on a local Postgres (PGlite, and Postgres 18 for the public reply functions, including eight claims at once on 10,000 waiting replies with no reply claimed twice) before the first push: deduplication, fair claims and lease recovery, each limit, pause and cooldown, a late answer for an interrupted send, stats, cascades, browser access and every rollback.
 
@@ -114,16 +114,16 @@ The testing workflow documented here describes what should run before shipping a
 
 ```bash
 # From the repository root: every TypeScript project must type-check
-npm run typecheck
+bun run typecheck
 
 # The app and the public site must build without errors
-npm run build
+bun run build
 
 # Unit tests must pass
-npm test
+bun run test
 
 # Backend must bundle (Wrangler validates without deploying)
-cd backend && npx wrangler deploy --dry-run
+cd backend && bunx wrangler deploy --dry-run
 ```
 
 A type error or a broken build is a hard blocker. Do not deploy if either fails. Vite and Wrangler strip types without checking them, so a clean build does not mean the code type-checks. `ci.yml` runs these same steps (plus lint) on every pull request and branch push.
@@ -131,7 +131,7 @@ A type error or a broken build is a hard blocker. Do not deploy if either fails.
 ### 2. Lint
 
 ```bash
-npm run lint
+bun run lint
 ```
 
 One ESLint run from the root covers the whole repository. The shared config is `eslint.config.mjs` at the root:
@@ -147,7 +147,7 @@ Lint must report 0 problems; the CI workflow fails on any error. The shadcn file
 
 ### Formatting
 
-Prettier and EditorConfig are configured at the root (`.prettierrc.json`, `.prettierignore`, `.editorconfig`): single quotes, semicolons, trailing commas, no parentheses around a single arrow function parameter, 120 columns, 2-space indentation, and 4 spaces in `backend/`. The existing code has not been reformatted in bulk, and no check enforces formatting. Run `npm run format` (Prettier `--write` over the whole repository) only when you intend to reformat; it skips Markdown, the shadcn files in `frontend/src/components/ui`, the golden snapshots and build output.
+Prettier and EditorConfig are configured at the root (`.prettierrc.json`, `.prettierignore`, `.editorconfig`): single quotes, semicolons, trailing commas, no parentheses around a single arrow function parameter, 120 columns, 2-space indentation, and 4 spaces in `backend/`. The existing code has not been reformatted in bulk, and no check enforces formatting. Run `bun run format` (Prettier `--write` over the whole repository) only when you intend to reformat; it skips Markdown, the shadcn files in `frontend/src/components/ui`, the golden snapshots and build output.
 
 ### 3. Manual API Verification (Backend)
 
@@ -169,7 +169,7 @@ curl -i https://twiligent.ujjwalkrai.workers.dev/api/accounts
 
 For local testing:
 ```bash
-npm run dev:backend   # from the repository root; wrangler dev on port 8787
+bun run dev:backend   # from the repository root; wrangler dev on port 8787
 # then curl http://localhost:8787/api/...
 ```
 
@@ -197,7 +197,7 @@ Open the app in a browser. For each changed area, test:
 - [ ] Create an account with a password (Use password, Create one with a password) -> the confirmation code arrives and entering it lands on Overview
 - [ ] Sign in with a password for an unconfirmed address -> a sign-in code is sent and the code step opens
 - [ ] An unsigned call, `curl -i -X POST -H "Content-Type: application/json" -d '{}' .../api/auth/email-hook` -> 401 with `{ "error": { "http_code": 401, ... } }` and no email sent
-- [ ] `npx wrangler tail` shows `auth email sent` for each code, and no code in any log line
+- [ ] `bunx wrangler tail` shows `auth email sent` for each code, and no code in any log line
 - [ ] To check the daily cap without spending the quota, run the Worker locally with `EMAIL_DAILY_LIMIT=1` and no Redis, and send signed requests (see `tests/fixtures/authHook.ts` for the signing) -> the second one answers 429 with the Google message, which the sign-in page shows as the daily cap warning
 
 **Passwords (if the Password section, the reset steps or the recovery email changed):**
@@ -211,7 +211,7 @@ Open the app in a browser. For each changed area, test:
 - [ ] `curl -i -H "Origin: <FRONTEND_URL>" .../api/health` returns `Access-Control-Allow-Origin` with that origin
 - [ ] `curl -i -H "Origin: https://unlisted.example.com" .../api/health` returns no `Access-Control-Allow-Origin` header, and the browser blocks a call from that origin
 - [ ] With the Worker on `localhost`, the Vite dev server on port 5173 can call it
-- [ ] A failing request returns `{ success: false, code, message, requestId }` with the status for its code, and `npx wrangler tail` shows a JSON log line with the same request id
+- [ ] A failing request returns `{ success: false, code, message, requestId }` with the status for its code, and `bunx wrangler tail` shows a JSON log line with the same request id
 - [ ] A 5xx error toast in the app ends with `(request <id>)`
 - [ ] `.../api/health/ready` answers 200 with `databaseMs`; on a local Worker with `SUPABASE_SERVICE_KEY` removed from `.dev.vars`, every route answers `503 NOT_CONFIGURED` naming the secret
 
@@ -241,9 +241,9 @@ Open the app in a browser. For each changed area, test:
 - [ ] Publish succeeds -> media ID shown
 
 **Database (if a migration changed):**
-- [ ] `npm run db:check` lists only the new migrations, and `npm run db:push` applies them without an error
-- [ ] `npm run db:status` shows every migration in both the Local and Remote columns
-- [ ] `npm run db:schema` changes only the files of the objects the migrations touched, and they are committed
+- [ ] `bun run db:check` lists only the new migrations, and `bun run db:push` applies them without an error
+- [ ] `bun run db:status` shows every migration in both the Local and Remote columns
+- [ ] `bun run db:schema` changes only the files of the objects the migrations touched, and they are committed
 - [ ] The anon key gets 401 permission denied on every table (including the automation tables and `audit_events`) and on the merge and automation functions: `curl -i "<SUPABASE_URL>/rest/v1/accounts?select=id" -H "apikey: <anon key>"` (repeat for `settings`, `scheduled_posts`, `tracked_posts`) and `curl -i -X POST "<SUPABASE_URL>/rest/v1/rpc/merge_account_data" -H "apikey: <anon key>" -H "Content-Type: application/json" -d '{}'`
 - [ ] The app still lists accounts, scheduled posts and tracked items, and the row counts in the Table Editor are unchanged
 
@@ -252,14 +252,14 @@ Open the app in a browser. For each changed area, test:
 - [ ] `curl -i -X POST -H "Content-Type: application/json" -d '{"object":"instagram","entry":[]}' <worker>/api/webhooks/instagram` without a signature answers 401 and stores nothing
 - [ ] Create a rule on the Instagram automation page, turn it on, and the account shows Receiving comments (or Turn on comment events succeeds)
 - [ ] Test a comment on the rule editor page: a matching sample says it matches, a non-matching one says no reply, and nothing is sent
-- [ ] From another Instagram account, comment the keyword on a covered post: the private reply arrives within seconds, Activity shows Accepted by Instagram, and `npx wrangler tail` shows `instagram webhook stored` and `automation reply settled` with no token or comment text in any line
+- [ ] From another Instagram account, comment the keyword on a covered post: the private reply arrives within seconds, Activity shows Accepted by Instagram, and `bunx wrangler tail` shows `instagram webhook stored` and `automation reply settled` with no token or comment text in any line
 - [ ] Comment the same keyword again on a post the rule does not cover: Activity shows No match without the words
 - [ ] Turn off Replies for the account, comment again: Activity shows Held; turn it back on and the reply goes out on the next run
 - [ ] Set `AUTOMATION_PAUSED=true`: comments are recorded and nothing is sent; remove it and they go out
 - [ ] Turn on an any-comment rule: any comment with text on a covered post gets the reply, and a keyword rule for the same posts still answers its keyword first
 - [ ] Turn on a followers-only rule (with the `messages` field selected in the Meta dashboard): the comment gets the follow prompt without the link; reply to it from the tester account while not following and the not-following message arrives; follow the account, reply again and the link arrives
 - [ ] Let a reply hit the account's hourly limit: it waits in place, and goes out within a minute after the limit frees
-- [ ] Turn on a rule's public reply with two wordings: a matching comment gets the private reply and one of the wordings under it, Activity shows Accepted by Instagram and Posted on separate lines, and `npx wrangler tail` shows `automation public reply settled`; the account's own reply is recorded as ignored (`own_comment`) and gets no answer
+- [ ] Turn on a rule's public reply with two wordings: a matching comment gets the private reply and one of the wordings under it, Activity shows Accepted by Instagram and Posted on separate lines, and `bunx wrangler tail` shows `automation public reply settled`; the account's own reply is recorded as ignored (`own_comment`) and gets no answer
 - [ ] Comment twice on the same post from the tester account: the second comment gets no second public reply (Skipped)
 - [ ] Turn off the rule's private reply: the next comment gets only the public reply, its private reply shows Off and offers no retry
 - [ ] Retry a failed public reply from Activity: only the public reply goes out again, and the private reply's status does not change
@@ -274,7 +274,7 @@ Open the app in a browser. For each changed area, test:
 **Scheduling (if changed):**
 - [ ] Create a scheduled post -> appears in queue
 - [ ] Create a scheduled post with another user's account id (`curl` with your token) -> 404 `Instagram account not found`
-- [ ] A due post is published by the next quarter-hour cron run (`npx wrangler tail` shows the run)
+- [ ] A due post is published by the next quarter-hour cron run (`bunx wrangler tail` shows the run)
 - [ ] Failed posts show error in UI
 - [ ] A post interrupted mid-publish (status `publishing`, `claimed_at` set more than 20 minutes ago in the SQL editor) is taken over by the next run: it ends `published` if its saved container already went out, without a second post on Instagram
 - [ ] A lost reply cannot leave a published post marked `failed`: when the run cannot confirm the outcome, the post stays `publishing` until a run after the lease checks the container
@@ -295,7 +295,7 @@ Open the app in a browser. For each changed area, test:
 
 **Public site and docs (if `site/` or the app's docs links changed):**
 
-Run `npm run dev:site`, or `npm run build --workspace site` and `npm run preview --workspace site` to check the production build.
+Run `bun run dev:site`, or `bun run --cwd site build` and `bun run --cwd site preview` to check the production build.
 - [ ] The home page renders in both themes: switch with the theme toggle in the navbar, reload, and the choice is kept
 - [ ] `/docs` opens the docs home; the sidebar, the table of contents and the previous and next links work
 - [ ] Ctrl K (Cmd K on a Mac) focuses the docs search; searching for `redis` lists the Redis page and opening a result scrolls to its section
@@ -356,7 +356,7 @@ After any change to `scripts/publish-scheduled.ts`, `backend/lib/scheduledPublis
 2. Watch the run output
 3. Verify: "No posts due for publishing" (if no scheduled posts) or successful publish
 
-To test the Worker's own publisher, schedule a post a few minutes ahead and watch `npx wrangler tail` at the next quarter-hour run.
+To test the Worker's own publisher, schedule a post a few minutes ahead and watch `bunx wrangler tail` at the next quarter-hour run.
 
 ## Future Test Infrastructure
 

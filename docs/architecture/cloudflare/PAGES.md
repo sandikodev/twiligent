@@ -18,14 +18,14 @@ The React frontend is deployed to Cloudflare Pages. It is a static SPA - all rou
 | Setting | Value |
 |---|---|
 | Framework preset | None (Vite) |
-| Build command | `npm ci && npm run build` |
+| Build command | bun install --frozen-lockfile && bun run --cwd frontend build |
 | Build output directory | `frontend/dist` |
 | Root directory | `/` (repo root) |
-| Node.js version | 22.18 or later (the root `package.json` `engines` field; the deploy workflow uses 24) |
+| Bun version | Read from .bun-version by the GitHub Actions workflow |
 
-These are configured in the Cloudflare Pages project settings, not in a file. The repository is an npm workspaces monorepo: the install runs once at the root against the root `package-lock.json` (there is no lockfile in `frontend/`), and the root `build` script runs `npm run build --workspace frontend` and then `npm run build --workspace site`. The app's output is still `frontend/dist`; to build only the app, run `npm run build --workspace frontend`.
+The GitHub Actions deploy workflow is the source of truth: it installs from the root bun.lock, runs frontend typecheck and tests, builds the app with bun run --cwd frontend build, and uploads frontend/dist. The root build script also builds the public site, so use the workspace command when deploying only the app.
 
-The build is `vite build` with `frontend/vite.config.ts`, starting from `frontend/index.html`, which loads `/src/main.tsx`. Vite strips the TypeScript types and does not check them, so a Pages build connected directly to the repository does not type-check. The GitHub Actions deploy runs `npm run typecheck --workspace frontend` and the frontend tests before it builds.
+The build is `vite build` with `frontend/vite.config.ts`, starting from `frontend/index.html`, which loads `/src/main.tsx`. Vite strips the TypeScript types and does not check them, so a Pages build connected directly to the repository does not type-check. The GitHub Actions deploy runs `bun run --cwd frontend typecheck` and the frontend tests before it builds.
 
 ## SPA Fallback
 
@@ -73,16 +73,16 @@ Vite exposes them at runtime as `import.meta.env.VITE_*`.
 
 ## Deployment
 
-Cloudflare Pages deploys automatically on every push to `main` that changes files in `frontend/` or `shared/`, `tsconfig.base.json`, the root `package.json` or the root `package-lock.json`. This is configured in `.github/workflows/deploy-frontend.yml`, which runs `npm ci` at the root and checks the platform packages (`scripts/check-platform-packages.ts`, installing once more if one is missing), type-checks and tests the frontend, builds with `npm run build --workspace frontend` and uploads `frontend/dist` with the Wrangler version from the lockfile.
+Cloudflare Pages deploys automatically on every push to main that changes frontend inputs, as listed in deploy-frontend.yml. The workflow installs from bun.lock at the root, type-checks and tests the frontend, builds it with bun run --cwd frontend build, then uploads frontend/dist using the locked Wrangler version.
 
 Manual deployment (emergency or first setup), from the repository root:
 
 ```bash
-npm ci
-npm run typecheck
-npm run build
+bun install --frozen-lockfile
+bun run typecheck
+bun run build
 cd frontend
-npx wrangler pages deploy dist --project-name=twiligent
+bunx wrangler pages deploy dist --project-name=twiligent
 ```
 
 ## Custom Domain
@@ -100,10 +100,10 @@ The Worker's CORS policy only answers the origins it knows: `FRONTEND_URL` and t
 From the repository root, start the Vite dev server (port 5173) and the backend Worker (port 8787) together:
 
 ```bash
-npm run dev
+bun run dev
 ```
 
-The frontend calls the Worker at `VITE_API_URL`, which defaults to `http://localhost:8787/api` when unset (see `frontend/src/services/api.ts`); Vite does not proxy requests. A Worker running on `localhost` allows the Vite dev server origin (`http://localhost:5173` or `http://127.0.0.1:5173`) without any setting. To run the frontend alone, use `npm run dev:frontend`.
+The frontend calls the Worker at `VITE_API_URL`, which defaults to `http://localhost:8787/api` when unset (see `frontend/src/services/api.ts`); Vite does not proxy requests. A Worker running on `localhost` allows the Vite dev server origin (`http://localhost:5173` or `http://127.0.0.1:5173`) without any setting. To run the frontend alone, use `bun run dev:frontend`.
 
 ## First-Time Setup
 
@@ -121,7 +121,7 @@ The marketing site and the docs are a second static SPA, built from the `site/` 
 |---|---|
 | Project name | `twiligent-site` |
 | Custom domain | `twiligent.ujjwal.fyi` |
-| Build command | `npm run build --workspace site` (after `npm ci` at the root) |
+| Build command | bun install --frozen-lockfile && bun run --cwd frontend build |
 | Build output directory | `site/dist` |
 | Environment variables | None. Every value the site shows is public and written in the source |
 
@@ -134,12 +134,12 @@ The marketing site and the docs are a second static SPA, built from the `site/` 
 Manual deployment, from the repository root:
 
 ```bash
-npm ci
-npm run typecheck --workspace site
-npm run build --workspace site
+bun install --frozen-lockfile
+bun run --cwd site typecheck
+bun run --cwd site build
 cd site
-npx wrangler pages deploy dist --project-name=twiligent-site
+bunx wrangler pages deploy dist --project-name=twiligent-site
 ```
 
-Create the project before the workflow's first run, because the workflow cannot answer Wrangler's prompt to create a missing project: run the manual deployment above once from a terminal, or run `npx wrangler pages project create twiligent-site --production-branch=main`. Then add `twiligent.ujjwal.fyi` in Cloudflare Pages -> `twiligent-site` -> Custom domains (after removing it from the `twiligent` project and adding `app.twiligent.ujjwal.fyi` there).
+Create the project before the workflow's first run, because the workflow cannot answer Wrangler's prompt to create a missing project: run the manual deployment above once from a terminal, or run `bunx wrangler pages project create twiligent-site --production-branch=main`. Then add `twiligent.ujjwal.fyi` in Cloudflare Pages -> `twiligent-site` -> Custom domains (after removing it from the `twiligent` project and adding `app.twiligent.ujjwal.fyi` there).
 

@@ -245,7 +245,7 @@ export function accountPath(account: AccountFields): string {
 
 ## Step 8: Type-check and Test
 
-Run `npm run typecheck`, `npm run lint` and `npm test` from the repository root. Pure analytics helpers (like `computeExampleAnalytics`) get a test in `backend/tests/services/` at the mirrored path (`backend/tests/services/example/exampleAnalytics.test.ts`), the API client one against `fixtures/fakeFetch.ts` (`backend/tests/services/example/exampleApi.test.ts`), and the new routes get cases in `backend/tests/routes/analyticsRoutes.test.ts`. Chart row helpers get a test in `frontend/tests/features/analytics/example/`.
+Run `bun run typecheck`, `bun run lint` and `bun run test` from the repository root. Pure analytics helpers (like `computeExampleAnalytics`) get a test in `backend/tests/services/` at the mirrored path (`backend/tests/services/example/exampleAnalytics.test.ts`), the API client one against `fixtures/fakeFetch.ts` (`backend/tests/services/example/exampleApi.test.ts`), and the new routes get cases in `backend/tests/routes/analyticsRoutes.test.ts`. Chart row helpers get a test in `frontend/tests/features/analytics/example/`.
 
 ## Step 9: Update Documentation
 

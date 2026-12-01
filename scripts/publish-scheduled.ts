@@ -1,6 +1,6 @@
-#!/usr/bin/env node
-// Instagram scheduled post publisher, run by GitHub Actions every 15 minutes with no npm install.
-// Node 22.18+ runs this file directly by stripping its types; it needs SUPABASE_URL and
+#!/usr/bin/env bun
+// Instagram scheduled post publisher, run by GitHub Actions every 15 minutes without installing packages.
+// Bun runs this TypeScript file directly; it needs SUPABASE_URL and
 // SUPABASE_SERVICE_KEY (a sb_secret_ key or the legacy service_role key) as GitHub secrets.
 
 import {
@@ -333,35 +333,55 @@ async function main(): Promise<void> {
     // the same order as the Worker: stale claims first, then due posts taking turns by account
     const candidates = [...stalePosts, ...fairPublishOrder(duePosts)];
 
-    if (candidates.length === 0) {
-        console.log('No posts due for publishing');
-        process.exit(0);
-    }
+    if (candidates.length === 0) console.log('No posts due for publishing');
+    else console.log(`${candidates.length} post(s) due for publishing\n`);
 
-    console.log(`${candidates.length} post(s) due for publishing\n`);
-    let processed = 0;
+    const outcomes: Record<Settled, number> = { published: 0, retry: 0, failed: 0, left: 0 };
+    let claimErrors = 0;
+    let notClaimed = 0;
+    let notStarted = 0;
 
-    for (const candidate of candidates) {
+    for (let index = 0; index < candidates.length; index++) {
+        const candidate = candidates[index];
         // past the deadline every Instagram call fails, so a new claim would only sit out the lease
-        if (RUN_DEADLINE.aborted) break;
+        if (RUN_DEADLINE.aborted) {
+            notStarted = candidates.length - index;
+            break;
+        }
         console.log(`  Publishing: ${candidate.id} (${candidate.mediaType}) - scheduled ${candidate.scheduledAt}`);
         let post: ScheduledPost | null;
         try {
             post = await claimPost(candidate);
         } catch (err) {
-            console.error(`  Skipped: the claim could not be saved (${(err as Error).message})`);
+            claimErrors++;
+            console.error(`  Claim failed: ${(err as Error).message}`);
             continue;
         }
         if (!post) {
+            notClaimed++;
             console.log('  Skipped: already claimed by the other scheduler');
             continue;
         }
         if (candidate.status === 'publishing') console.log(`  Taken over: the claim from ${candidate.claimedAt} expired`);
-        if (await publishClaimed(post) === 'published') processed++;
+        outcomes[await publishClaimed(post)]++;
     }
 
-    console.log(`\nResults: ${processed}/${candidates.length} published`);
-    process.exit(0);
+    const summary = {
+        event: 'scheduled_publish_summary',
+        candidates: candidates.length,
+        published: outcomes.published,
+        retrying: outcomes.retry,
+        failed: outcomes.failed,
+        unresolved: outcomes.left,
+        claimErrors,
+        notClaimed,
+        notStarted,
+    };
+    console.log(`Results: ${outcomes.published} published, ${outcomes.retry} retrying, ${outcomes.failed} failed, ${outcomes.left} unresolved`);
+    console.log(JSON.stringify(summary));
+
+    // Retries were durably returned to pending; failures, unresolved claims and infrastructure errors need attention.
+    if (claimErrors > 0 || outcomes.failed > 0 || outcomes.left > 0 || notStarted > 0) process.exitCode = 1;
 }
 
 main().catch(err => {

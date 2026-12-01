@@ -207,7 +207,7 @@ Each page manages its own loading/data/error state. Pages do not write to `AppCo
 - Page files: `PascalCase.tsx` matching the feature name - `ChannelAnalytics.tsx`, `UploadContent.tsx`
 - Sub-components: `PascalCase.tsx` named for what they render, with a `<Component>Props` interface - `ChannelHeader.tsx`, `ReelsGrid.tsx`
 - Hooks: `useCamelCase.ts` - `useChannelAnalytics.ts`; export the result type when callers need it
-- Pure helpers: `camelCase.ts` with no JSX, so Node tests can import them - `channelChartData.ts`
+- Pure helpers: `camelCase.ts` with no JSX, so Bun tests can import them - `channelChartData.ts`
 - Directories: `camelCase` matching the feature - `analytics/channel/`, `publish/`
 
 ## Current Features
@@ -232,5 +232,5 @@ Each page manages its own loading/data/error state. Pages do not write to `AppCo
 2. Follow `docs/features/NEW_REACT_PAGE.md` for the component template
 3. Add lazy import and route in `App.tsx`
 4. Add a nav item to `NAV_GROUPS` in `layout/navigation.ts` if it's a top-level destination (accounts are listed in the sidebar automatically)
-5. Add API methods in `api.ts` that return the response types from `shared/types/`, then run `npm run typecheck`
+5. Add API methods in `api.ts` that return the response types from `shared/types/`, then run `bun run typecheck`
 6. Update this file with the new entry in the Current Features table

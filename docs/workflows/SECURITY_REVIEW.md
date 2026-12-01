@@ -18,7 +18,7 @@ Security review is part of building a change, not a step before a release. This 
 | `audit-context-building` | Builds a map of the code before a deep audit | Trail of Bits plugin |
 | `/security-review` | Claude Code's built-in review of the branch's pending changes | Built in |
 | Semgrep | Static analysis CLI (`semgrep --version`) | `pip install semgrep`; jq is needed by the Trail of Bits scripts (`winget install jqlang.jq`) |
-| `npm audit` | Known advisories in the dependency tree | npm |
+| bun audit | Known advisories in the dependency tree | Bun |
 
 ### Setting them up
 
@@ -45,8 +45,8 @@ A contributor can switch a plugin off for themselves with `false` in `.claude/se
 |---|---|
 | Small: a fix, copy, styling, a field, a test | Name the security effect in one line (often "none"). If it touches input handling, auth, a query, a secret, an external call or HTML output, run `security-audit` in guidance mode on the changed files and Semgrep on them |
 | Substantial: a feature, route, service, migration, integration, auth or token flow, background job, dependency | Everything for a small change, plus `insecure-defaults` and `sharp-edges` on the touched area, `supply-chain-risk-auditor` when a dependency changes, a check of every connected caller and permission, and a regression test for each risk found |
-| Pull request | `/security-review` or `differential-review` on the diff, Semgrep on the changed files, `npm audit` when the lockfile changed |
-| Major: a new platform, a new public endpoint, a change to the security model, or before a major version | A full audit with `security-audit` in full audit mode, Semgrep over the repository, `supply-chain-risk-auditor`, `npm audit`, and a write-up |
+| Pull request | `/security-review` or `differential-review` on the diff, Semgrep on the changed files, `bun audit` when the lockfile changed |
+| Major: a new platform, a new public endpoint, a change to the security model, or before a major version | A full audit with `security-audit` in full audit mode, Semgrep over the repository, `supply-chain-risk-auditor`, `bun audit`, and a write-up |
 
 A fix gets `variant-analysis` (or a manual search) for the same pattern elsewhere.
 
@@ -60,8 +60,8 @@ semgrep scan --metrics=off --config p/typescript --config p/javascript --config 
 semgrep scan --metrics=off --config p/typescript --config p/javascript --config p/secrets --config p/github-actions --exclude node_modules --exclude dist .
 
 # dependency advisories
-npm audit --omit=dev
-npm audit
+bun audit --omit=dev
+bun audit
 ```
 
 In Claude Code: `/security-review`, `/differential-review:diff-review <pull request url>`, and the skills by name ("use the security-audit skill in guidance mode on backend/routes/mcpRoutes.ts").

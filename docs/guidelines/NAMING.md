@@ -25,7 +25,7 @@ Start with `docs/guidelines/CODE_STYLE.md`, which shows how code reads across th
 | Frontend utilities | `camelCase.ts` | `formatters.ts`, `api.ts`, `utils.ts` |
 | shadcn components | `kebab-case.tsx` | `button.tsx`, `card.tsx` (generated - do not rename) |
 | Tests | `<source name>.test.ts` in the workspace `tests/` folder | `backend/tests/routes/accountRoutes.test.ts`, `backend/tests/services/youtube/youtubeChannels.test.ts` |
-| Database migrations | `<14 digit version>_<verb>_<object>.sql` in `supabase/migrations/`, created by `npm run db:new <verb>_<object>` | `20261016001700_add_accounts_updated_at.sql`, `20261016002400_index_accounts_list.sql` |
+| Database migrations | `<14 digit version>_<verb>_<object>.sql` in `supabase/migrations/`, created by `bun run db:new <verb>_<object>` | `20261016001700_add_accounts_updated_at.sql`, `20261016002400_index_accounts_list.sql` |
 | Database rollbacks | the same file name as the migration, in `supabase/rollbacks/` | `20261016001700_add_accounts_updated_at.sql` |
 | Documentation | `SCREAMING_SNAKE_CASE.md` | `OVERVIEW.md`, `TYPESCRIPT.md`, `SCHEMA.md` |
 
