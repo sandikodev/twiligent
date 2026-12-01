@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { RefreshCw, LogOut, Tag, Plus, BookOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {

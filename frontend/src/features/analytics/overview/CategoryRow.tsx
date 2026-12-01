@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Tag } from 'lucide-react';
 import ListRow from '@/components/ListRow';
 import type { ReactNode } from 'react';

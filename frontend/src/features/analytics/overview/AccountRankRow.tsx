@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import ListRow, { RankNumber } from '@/components/ListRow';
 import { AccountAvatar } from '@/components/platform';
 import type { ReactNode } from 'react';

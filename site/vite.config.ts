@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -22,10 +22,10 @@ export default defineConfig({
     },
     react({ include: /\.(mdx|tsx|ts)$/ }),
     tailwindcss(),
-    docsPlugin(path.resolve(__dirname, 'content/docs')),
+    docsPlugin(resolve(import.meta.dirname, 'content/docs')),
     notFoundPage(),
   ],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: { '@': resolve(import.meta.dirname, './src') },
   },
 });

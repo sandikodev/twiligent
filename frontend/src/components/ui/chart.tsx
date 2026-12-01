@@ -2,11 +2,6 @@
 // Intent UI (https://intentui.com, MIT), vendored; see THIRD_PARTY_NOTICES.md
 
 import { createContext, type ReactElement, use, useCallback, useId, useMemo, useState } from "react"
-import { ToggleButton } from "react-aria-components/ToggleButton"
-import {
-  ToggleButtonGroup,
-  type ToggleButtonGroupProps,
-} from "react-aria-components/ToggleButtonGroup"
 import type {
   CartesianGridProps as CartesianGridPrimitiveProps,
   CartesianGridProps,
@@ -31,10 +26,8 @@ import type {
   ValueType,
 } from "recharts/types/component/DefaultTooltipContent"
 import type { ContentType as TooltipContentType } from "recharts/types/component/Tooltip"
-import { twJoin } from "tailwind-merge"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { cx } from "@/lib/primitive"
 
 // #region Chart Types
 export type ChartType = "default" | "stacked" | "percent"
@@ -542,7 +535,7 @@ export function ChartTooltipContent<TValue extends ValueType, TName extends Name
   )
 }
 
-export type ChartLegendContentProps = ToggleButtonGroupProps &
+export type ChartLegendContentProps = React.HTMLAttributes<HTMLDivElement> &
   Pick<LegendProps, "align" | "verticalAlign"> & {
     payload?: ReadonlyArray<LegendPayload>
     hideIcon?: boolean
@@ -566,31 +559,28 @@ export function ChartLegendContent({
   }
 
   return (
-    <ToggleButtonGroup
+    <div
       ref={ref}
-      className={cx(
-        twJoin(
-          "flex flex-wrap items-center gap-x-1",
-          verticalAlign === "top" ? "pb-3" : "pt-3",
-          align === "right" ? "justify-end" : align === "left" ? "justify-start" : "justify-center"
-        ),
+      role="group"
+      className={cn(
+        "flex flex-wrap items-center gap-x-1",
+        verticalAlign === "top" ? "pb-3" : "pt-3",
+        align === "right" ? "justify-end" : align === "left" ? "justify-start" : "justify-center",
         className
       )}
-      selectedKeys={selectedLegend ? [selectedLegend] : []}
-      onSelectionChange={(v) => {
-        const key = [...v][0]?.toString() ?? null
-        onLegendSelect(key)
-      }}
-      selectionMode="single"
     >
       {payload.map((item: LegendPayload) => {
         const key = `${nameKey || item.dataKey || "value"}`
         const itemConfig = getPayloadConfigFromPayload(config, item, key)
+        const isSelected = selectedLegend === key
 
         return (
-          <ToggleButton
+          <button
             key={key}
-            id={key}
+            type="button"
+            aria-pressed={isSelected}
+            data-selected={isSelected ? "" : undefined}
+            onClick={() => onLegendSelect(isSelected ? null : key)}
             className={cn(
               "flex items-center gap-2 rounded-sm px-2 py-1 text-muted-foreground *:[svg]:-mx-0.5 *:[svg]:size-2.5 *:[svg]:shrink-0 *:[svg]:text-muted-foreground",
               "data-selected:bg-secondary/70 data-selected:text-secondary-foreground",
@@ -608,9 +598,9 @@ export function ChartLegendContent({
               />
             )}
             {itemConfig?.label}
-          </ToggleButton>
+          </button>
         )
       })}
-    </ToggleButtonGroup>
+    </div>
   )
 }

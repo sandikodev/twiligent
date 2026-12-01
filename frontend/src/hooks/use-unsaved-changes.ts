@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import { useBlocker } from 'react-router-dom';
-import type { BlockerFunction } from 'react-router-dom';
+import { useBlocker } from 'react-router';
+import type { BlockerFunction } from 'react-router';
 
 export interface UnsavedChangesGuard {
   blocked: boolean;

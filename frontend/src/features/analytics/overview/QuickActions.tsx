@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Bookmark, Plus, Send } from 'lucide-react';
 
 // only actions start here; the library pages are already one click away in the sidebar

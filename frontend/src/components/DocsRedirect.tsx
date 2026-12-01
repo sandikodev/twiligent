@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { docsUrl } from '../lib/docs';
 
 // old links to the app's /docs pages land on the same page of the public docs

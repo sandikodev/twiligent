@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { signInPathFor } from '../lib/signInPage';
 import { LoadingState } from './StateViews';

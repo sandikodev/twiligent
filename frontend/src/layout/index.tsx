@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import CommandPalette from '@/components/CommandPalette';
 import { useCommandPaletteShortcut } from '@/hooks/use-command-palette-shortcut';

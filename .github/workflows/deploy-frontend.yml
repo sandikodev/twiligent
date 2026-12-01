@@ -8,7 +8,7 @@ on:
       - 'shared/**'
       - 'tsconfig.base.json'
       - 'package.json'
-      - 'package-lock.json'
+      - 'bun.lock'
       - '.github/workflows/deploy-frontend.yml'
   workflow_dispatch:
 
@@ -23,32 +23,23 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          bun-version: latest
 
       # one install at the root covers every workspace, including wrangler
       - name: Install dependencies
-        # npm skips an optional package it fails to download, so a missing platform binary gets one more install
-        run: |
-          npm ci
-          if ! node scripts/check-platform-packages.ts; then
-            echo "::warning::npm skipped a platform package; installing again"
-            npm ci
-            node scripts/check-platform-packages.ts
-          fi
+        run: bun install --frozen-lockfile
 
       # deploy only code that type-checks; Wrangler and Vite strip types without checking them
       - name: Type check
-        run: npm run typecheck --workspace frontend
+        run: bun run --cwd frontend typecheck
 
       - name: Test
-        run: npm test --workspace frontend
+        run: bun run --cwd frontend test
 
       - name: Build
-        run: npm run build --workspace frontend
+        run: bun run --cwd frontend build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
