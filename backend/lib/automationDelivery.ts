@@ -1,3 +1,4 @@
+import { sha256Hex } from './encoding.ts';
 import type {
     AutomationAttemptOutcome, AutomationCommentStatus, AutomationFollowupKind, AutomationGateStatus,
 } from '../../shared/types/automation.ts';
@@ -207,10 +208,7 @@ export function expiresAtFor(notifiedAt: Date): string {
 }
 
 // sha-256 of the text sent, so a reply whose answer was lost can be recognised in the conversation later
-export async function messageDigest(text: string): Promise<string> {
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
+export const messageDigest = sha256Hex;
 
 // a followers-only rule, or one that sends the link after a reply, starts with a message without the link
 export function waitsForAnswer(rule: { requireFollow: boolean; linkAfterReply?: boolean }): boolean {

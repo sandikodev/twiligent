@@ -55,3 +55,12 @@ export function requiredId(fields: Fields, name: string, what: string): string {
     if (typeof value !== 'string' || value.trim() === '' || value.length > 100) throw new ValidationError(`${name} must be the ${what} id a list tool returned`);
     return value.trim();
 }
+
+// validators accept more fields than MCP tools expose; anything unlisted is refused
+export function refuseUnlisted(args: Record<string, unknown>, allowed: string[], hint?: string): void {
+    const unlisted = Object.keys(args).filter(name => name !== 'confirmationToken' && !allowed.includes(name));
+    if (unlisted.length > 0) {
+        const suffix = hint ? ` ${hint}` : '';
+        throw new ValidationError(`These fields cannot be set from Claude: ${unlisted.join(', ')}.${suffix}`);
+    }
+}

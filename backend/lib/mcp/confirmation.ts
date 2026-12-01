@@ -1,4 +1,4 @@
-import { toBase64Url } from './accessToken.ts';
+import { fromBase64Url, toBase64Url } from '../encoding.ts';
 
 // an irreversible tool runs only when the second call carries a token from the first: signed, bound to the person,
 // the tool and the exact arguments, and short-lived, so text a model reads in a comment cannot approve an action
@@ -41,15 +41,6 @@ export async function createConfirmation(subject: ConfirmationSubject, secret: s
     const expiresAt = now + CONFIRMATION_TTL_MS;
     const signature = await crypto.subtle.sign('HMAC', await signingKey(secret, 'sign'), new TextEncoder().encode(payloadOf(subject, expiresAt)));
     return `${expiresAt}.${toBase64Url(new Uint8Array(signature))}`;
-}
-
-function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
-    try {
-        return Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
-    } catch {
-        // a tampered token is not valid base64
-        return null;
-    }
 }
 
 // subtle.verify compares in constant time; a token for other arguments, another tool or another person fails here

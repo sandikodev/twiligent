@@ -1,7 +1,6 @@
 import { READ_ONLY, defineTool, noInput } from '../tool.ts';
-import { idProperty, objectSchema, pageOf, pageProperties, parsePage, requiredId, withConfirmation } from '../schemas.ts';
+import { idProperty, objectSchema, pageOf, pageProperties, parsePage, refuseUnlisted, requiredId, withConfirmation } from '../schemas.ts';
 import { parseYouTubeUpload, parseYouTubeUploadUpdate } from '../../validators/youtubeValidators.ts';
-import { ValidationError } from '../../lib/errors.ts';
 import type { JsonSchema } from '../tool.ts';
 import type { Page } from '../schemas.ts';
 import type { YouTubeUploadRequest, YouTubeUploadUpdateRequest } from '../../../shared/types/youtubePublishing.ts';
@@ -35,11 +34,6 @@ function describeVideo(fields: Partial<YouTubeUploadRequest>): string {
         fields.description !== undefined && `Description: "${fields.description}".`,
         fields.tags?.length && `Tags: ${fields.tags.join(', ')}.`,
     ].filter(Boolean).join(' ');
-}
-
-function refuseUnlisted(args: Record<string, unknown>, allowed: string[]): void {
-    const unlisted = Object.keys(args).filter(name => name !== 'confirmationToken' && !allowed.includes(name));
-    if (unlisted.length > 0) throw new ValidationError(`These fields cannot be set from Claude: ${unlisted.join(', ')}.`);
 }
 
 export const listYouTubeChannels = defineTool<Record<string, never>>({

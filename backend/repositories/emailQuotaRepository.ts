@@ -1,3 +1,4 @@
+import { sha256Hex } from '../lib/encoding.ts';
 import type { Redis } from '../types/app.ts';
 
 // the counters outlive their UTC day by a day, so a send just before midnight is still counted when the day rolls
@@ -35,9 +36,8 @@ export interface EmailQuotaRepository {
 }
 
 // the key holds a hash, never the address itself
-async function recipientKey(recipient: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recipient.trim().toLowerCase()));
-    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+function recipientKey(recipient: string): Promise<string> {
+    return sha256Hex(recipient.trim().toLowerCase());
 }
 
 export function createEmailQuotaRepository(redis: Redis | null): EmailQuotaRepository {

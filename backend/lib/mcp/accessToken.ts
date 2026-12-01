@@ -1,3 +1,4 @@
+import { sha256Hex, toBase64Url } from '../encoding.ts';
 import type { McpPermission } from '../../../shared/types/mcp.ts';
 
 // personal access tokens for Claude Code and scripts: shown once, stored only as a SHA-256 hash
@@ -7,9 +8,7 @@ const PREFIX = 'twl_';
 const TOKEN_BYTES = 32;
 const TOKEN_PATTERN = /^twl_[A-Za-z0-9_-]{43}$/;
 
-export function toBase64Url(bytes: Uint8Array): string {
-    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+export { toBase64Url };
 
 export function generateAccessToken(): string {
     return PREFIX + toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
@@ -20,10 +19,7 @@ export function isAccessToken(value: string): boolean {
     return TOKEN_PATTERN.test(value);
 }
 
-export async function hashAccessToken(token: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
+export const hashAccessToken = sha256Hex;
 
 // the last characters let a person tell their tokens apart in the list without the token itself being kept
 export function accessTokenHint(token: string): string {

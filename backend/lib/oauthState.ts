@@ -1,9 +1,7 @@
+import { fromBase64Url, toBase64Url } from './encoding.ts';
+
 // state format: base64url(userId:timestamp).base64url(hmac-sha256 signature)
 const STATE_TTL_MS = 10 * 60 * 1000;
-
-function toBase64Url(text: string): string {
-    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 function hmacKey(secret: string, usage: 'sign' | 'verify'): Promise<CryptoKey> {
     return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
@@ -11,16 +9,7 @@ function hmacKey(secret: string, usage: 'sign' | 'verify'): Promise<CryptoKey> {
 
 async function hmacSign(secret: string, message: string): Promise<string> {
     const signature = await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), new TextEncoder().encode(message));
-    return toBase64Url(String.fromCharCode(...new Uint8Array(signature)));
-}
-
-function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
-    try {
-        return Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
-    } catch {
-        // a tampered state is not valid base64
-        return null;
-    }
+    return toBase64Url(new Uint8Array(signature));
 }
 
 // subtle.verify compares in constant time, unlike comparing the two signatures as strings

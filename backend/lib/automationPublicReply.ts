@@ -1,3 +1,4 @@
+import { MAX_PUBLIC_REPLY_CHARS, MAX_PUBLIC_REPLY_TEXTS, publicReplyTextProblem } from '../../shared/automationPublicReply.ts';
 import {
     BLOCKED_COOLDOWN_MS, DEFAULT_COOLDOWN_MS, HOLD_RECHECK_MS, MAX_SEND_ATTEMPTS, NOT_SENT_RETRY_MS, classifySendError, cooldownFromUsage, retryDelayMs, withInstagramDetails,
 } from './automationDelivery.ts';
@@ -6,13 +7,7 @@ import type { AutomationAttemptOutcome, AutomationPublicReplyStatus } from '../.
 
 // the rules for a public reply under a comment; the private reply's rules are in automationDelivery.ts
 
-// a rule rotates between at most five texts, so a busy post does not fill with the same words
-export const MAX_PUBLIC_REPLY_TEXTS = 5;
-// Instagram allows 2,200 characters in a comment; a short reply reads as a person's and is less likely to look like spam
-export const MAX_PUBLIC_REPLY_CHARS = 300;
-// Instagram's older API refused comments with more than 4 hashtags or more than 1 link; the same bounds keep replies safe
-const MAX_PUBLIC_HASHTAGS = 4;
-const MAX_PUBLIC_LINKS = 1;
+export { MAX_PUBLIC_REPLY_CHARS, MAX_PUBLIC_REPLY_TEXTS, publicReplyTextProblem };
 
 // reserve, send and finish
 export const SUBREQUESTS_PER_PUBLIC_REPLY = 3;
@@ -33,9 +28,6 @@ export const PUBLIC_REVIEW_BATCH = 5;
 // Graph API code 100 with subcode 33: the comment no longer exists or cannot be seen, as for a deleted or hidden comment
 const MISSING_OBJECT_CODE = 100;
 const MISSING_OBJECT_SUBCODE = 33;
-
-const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/gu;
-const LINK = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 
 // one claimed public reply, as the delivery rules need it; attempts already counts the send being settled
 export interface PublicReplyJob {
@@ -76,14 +68,6 @@ const PUBLIC_LIMIT_MESSAGES: Partial<Record<ReserveOutcome, string>> = {
 };
 
 const PUBLIC_EXPIRED_MESSAGE = 'This public reply waited 7 days without going out, so Twiligent stopped trying.';
-
-// what is wrong with one public reply text, or null when Instagram should take it
-export function publicReplyTextProblem(text: string): string | null {
-    if (text.length > MAX_PUBLIC_REPLY_CHARS) return `A public reply can be at most ${MAX_PUBLIC_REPLY_CHARS} characters`;
-    if ((text.match(HASHTAG) ?? []).length > MAX_PUBLIC_HASHTAGS) return `A public reply can have at most ${MAX_PUBLIC_HASHTAGS} hashtags`;
-    if ((text.match(LINK) ?? []).length > MAX_PUBLIC_LINKS) return `A public reply can have at most ${MAX_PUBLIC_LINKS} link; put the rest in the private reply`;
-    return null;
-}
 
 // the same comment always gets the same text, so a redelivered notification and every check agree on the words;
 // FNV-1a spreads neighbouring comment ids across the texts

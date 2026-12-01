@@ -1,7 +1,10 @@
+import { MAX_PUBLIC_REPLY_CHARS, MAX_PUBLIC_REPLY_TEXTS, publicReplyTextProblem } from '../../../../shared/automationPublicReply.ts';
 import type {
   AutomationAccountState, AutomationActivityItem, AutomationCommentStatus, AutomationMatchMode, AutomationPublicReplyState, AutomationPublicReplyStatus,
   AutomationRule, AutomationRuleRequest, AutomationStats,
 } from '../../../../shared/types/automation.ts';
+
+export { MAX_PUBLIC_REPLY_CHARS, MAX_PUBLIC_REPLY_TEXTS, publicReplyTextProblem };
 
 export type BadgeTone = 'success' | 'destructive' | 'warning' | 'info' | 'secondary';
 
@@ -62,13 +65,6 @@ export const STATS_PERIODS: Record<StatsPeriod, { label: string; ms: number }> =
 export const MAX_MESSAGE_BYTES = 1000;
 const MAX_KEYWORDS = 10;
 const MAX_HOURLY_LIMIT = 750;
-// the Worker's bounds for public replies: a few short texts, few hashtags and one link at most
-export const MAX_PUBLIC_REPLY_TEXTS = 5;
-export const MAX_PUBLIC_REPLY_CHARS = 300;
-const MAX_PUBLIC_HASHTAGS = 4;
-const MAX_PUBLIC_LINKS = 1;
-const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/gu;
-const LINK = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 // Instagram allows a message for 24 hours after the person's reply, so a follow-up can be retried only inside it
 const FOLLOWUP_WINDOW_MS = 24 * HOUR_MS;
 
@@ -246,14 +242,6 @@ export function canRetry(
 // private reply did
 export function canRetryPublic(item: Pick<AutomationActivityItem, 'publicReply' | 'expiresAt'>, now: number): boolean {
   return !!item.publicReply && RETRYABLE.includes(item.publicReply.status) && Date.parse(item.expiresAt) > now;
-}
-
-// what is wrong with one public reply text, or null; the Worker checks the same
-export function publicReplyTextProblem(text: string): string | null {
-  if (text.length > MAX_PUBLIC_REPLY_CHARS) return `A public reply can be at most ${MAX_PUBLIC_REPLY_CHARS} characters`;
-  if ((text.match(HASHTAG) ?? []).length > MAX_PUBLIC_HASHTAGS) return `A public reply can have at most ${MAX_PUBLIC_HASHTAGS} hashtags`;
-  if ((text.match(LINK) ?? []).length > MAX_PUBLIC_LINKS) return `A public reply can have at most ${MAX_PUBLIC_LINKS} link; put the rest in the private reply`;
-  return null;
 }
 
 // the public texts as they will be saved: trimmed, without blanks or repeats

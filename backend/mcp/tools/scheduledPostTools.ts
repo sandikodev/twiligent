@@ -1,5 +1,5 @@
 import { READ_ONLY, defineTool } from '../tool.ts';
-import { idProperty, objectSchema, pageOf, pageProperties, parsePage, requiredId, withConfirmation } from '../schemas.ts';
+import { idProperty, objectSchema, pageOf, pageProperties, parsePage, refuseUnlisted, requiredId, withConfirmation } from '../schemas.ts';
 import { parseScheduledPost, parseScheduledPostUpdate } from '../../validators/scheduledPostValidators.ts';
 import { ValidationError, NotFoundError } from '../../lib/errors.ts';
 import type { JsonSchema } from '../tool.ts';
@@ -72,12 +72,6 @@ const AUTOMATION_PROPERTY = {
     additionalProperties: false,
 } as const;
 
-// the validators accept more fields than these tools publish; anything a client was not told about is refused
-function refuseUnlisted(args: Record<string, unknown>, allowed: string[]): void {
-    const unlisted = Object.keys(args).filter(name => name !== 'confirmationToken' && !allowed.includes(name));
-    if (unlisted.length > 0) throw new ValidationError(`These fields cannot be set from Claude: ${unlisted.join(', ')}. Use the Instagram publishing page for them.`);
-}
-
 export const listScheduledPosts = defineTool<{ status: PostStatus | undefined; page: Page }>({
     name: 'list_scheduled_posts',
     title: 'List scheduled posts',
@@ -128,7 +122,7 @@ export const scheduleInstagramPost = defineTool<ScheduledPostRequest>({
     needsConfirmation: () => true,
     describe: input => `Publish a ${input.mediaType ?? 'IMAGE'} post on Instagram account ${input.accountId}. ${describeFields(input)}`,
     parse(args) {
-        refuseUnlisted(args, ['accountId', 'mediaUrl', 'mediaType', 'automation', ...Object.keys(postFields)]);
+        refuseUnlisted(args, ['accountId', 'mediaUrl', 'mediaType', 'automation', ...Object.keys(postFields)], 'Use the Instagram publishing page for them.');
         const request = parseScheduledPost(args);
         if (request.mediaType === 'CAROUSEL') throw new ValidationError('Carousels can be scheduled from the Instagram publishing page; this tool takes one image or video.');
         return request;
@@ -152,7 +146,7 @@ export const updateScheduledPost = defineTool<{ postId: string; changes: Schedul
     needsConfirmation: () => true,
     describe: ({ postId, changes }) => `Change scheduled post ${postId}. ${describeFields(changes)}`,
     parse(args) {
-        refuseUnlisted(args, ['postId', 'automation', ...Object.keys(postFields)]);
+        refuseUnlisted(args, ['postId', 'automation', ...Object.keys(postFields)], 'Use the Instagram publishing page for them.');
         const changes = parseScheduledPostUpdate(args);
         if (Object.keys(changes).length === 0) throw new ValidationError('Name at least one field to change, such as caption or scheduledAt.');
         return { postId: requiredId(args, 'postId', 'scheduled post'), changes };
