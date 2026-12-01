@@ -79,40 +79,28 @@ export function audienceDotColor(type: AudiencePointType): string {
   return PLATFORM_META[type]?.series;
 }
 
-export function commentByContentOf(trackedContent: ChartTrackedItem[]) {
+function rankByContent<K extends 'comments' | 'likes'>(
+  trackedContent: ChartTrackedItem[],
+  key: K,
+  read: (item: ChartTrackedItem) => number | null | undefined,
+): Array<{ name: string } & Record<K, number>> {
   return trackedContent
-    .map(item => ({
-      name: itemName(item),
-      comments: item.commentCount ?? 0,
-    }))
-    .sort((a, b) => b.comments - a.comments)
+    .map(item => ({ name: itemName(item), [key]: read(item) ?? 0 }) as { name: string } & Record<K, number>)
+    .sort((a, b) => b[key] - a[key])
     .slice(0, CHART_ITEMS);
 }
 
-export function likesByContentOf(trackedContent: ChartTrackedItem[]) {
-  return trackedContent
-    .map(item => ({
-      name: itemName(item),
-      likes: item.likeCount ?? 0,
-    }))
-    .sort((a, b) => b.likes - a.likes)
-    .slice(0, CHART_ITEMS);
+function rankByCategory<K extends 'views' | 'comments' | 'likes'>(
+  categoryStats: CategoryChartStat[],
+  key: K,
+): Array<{ name: string } & Record<K, number>> {
+  return categoryStats
+    .map(stat => ({ name: stat.category.slice(0, 16), [key]: stat[key] }) as { name: string } & Record<K, number>)
+    .sort((a, b) => b[key] - a[key]);
 }
 
-export function categoryViewDataOf(categoryStats: CategoryChartStat[]) {
-  return categoryStats
-    .map(stat => ({ name: stat.category.slice(0, 16), views: stat.views }))
-    .sort((a, b) => b.views - a.views);
-}
-
-export function commentByCategoryOf(categoryStats: CategoryChartStat[]) {
-  return categoryStats
-    .map(stat => ({ name: stat.category.slice(0, 16), comments: stat.comments }))
-    .sort((a, b) => b.comments - a.comments);
-}
-
-export function likesByCategoryOf(categoryStats: CategoryChartStat[]) {
-  return categoryStats
-    .map(stat => ({ name: stat.category.slice(0, 16), likes: stat.likes }))
-    .sort((a, b) => b.likes - a.likes);
-}
+export const commentByContentOf = (trackedContent: ChartTrackedItem[]) => rankByContent(trackedContent, 'comments', item => item.commentCount);
+export const likesByContentOf = (trackedContent: ChartTrackedItem[]) => rankByContent(trackedContent, 'likes', item => item.likeCount);
+export const categoryViewDataOf = (categoryStats: CategoryChartStat[]) => rankByCategory(categoryStats, 'views');
+export const commentByCategoryOf = (categoryStats: CategoryChartStat[]) => rankByCategory(categoryStats, 'comments');
+export const likesByCategoryOf = (categoryStats: CategoryChartStat[]) => rankByCategory(categoryStats, 'likes');

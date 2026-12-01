@@ -1,3 +1,5 @@
+import { errorFields } from '../lib/logger.ts';
+import type { Logger } from '../lib/logger.ts';
 import type { Redis } from '../types/app.ts';
 import type { VideosCacheData } from '../../shared/types/youtube.ts';
 import type { IGCacheData } from '../../shared/types/instagram.ts';
@@ -30,19 +32,20 @@ export interface AnalyticsCacheRepository {
     deleteAllForAccount(userId: string, accountId: string): Promise<void>;
 }
 
-export function createAnalyticsCacheRepository(redis: Redis | null): AnalyticsCacheRepository {
+export function createAnalyticsCacheRepository(redis: Redis | null, log?: Logger): AnalyticsCacheRepository {
     const available = (): boolean => redis !== null && Date.now() >= cacheDownUntil;
-    const markDown = (): void => {
+    const markDown = (op: string, err: unknown): void => {
         cacheDownUntil = Date.now() + CACHE_COOLDOWN_MS;
+        log?.warn('analytics cache redis error', { op, ...errorFields(err) });
     };
 
     async function readKey<T>(key: string): Promise<T | null> {
         if (!redis || !available()) return null;
         try {
             return await redis.get<T>(key);
-        } catch {
+        } catch (err) {
             // a cache miss falls back to the live api
-            markDown();
+            markDown('get', err);
             return null;
         }
     }
@@ -51,9 +54,9 @@ export function createAnalyticsCacheRepository(redis: Redis | null): AnalyticsCa
         if (!redis || !available()) return;
         try {
             await redis.set(key, value, { ex: ANALYTICS_TTL_SECONDS });
-        } catch {
+        } catch (err) {
             // a failed write only costs a refetch next time
-            markDown();
+            markDown('set', err);
         }
     }
 
@@ -61,9 +64,9 @@ export function createAnalyticsCacheRepository(redis: Redis | null): AnalyticsCa
         if (!redis || !available()) return;
         try {
             await redis.del(key);
-        } catch {
+        } catch (err) {
             // the entry still expires on its own ttl
-            markDown();
+            markDown('del', err);
         }
     }
 

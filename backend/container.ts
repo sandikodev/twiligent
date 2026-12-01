@@ -120,7 +120,7 @@ export interface Services {
 // the composition root: wires repositories into services for one request or one cron run; building them is cheap
 export function createServices(clients: Clients, config: AppConfig, context: RequestContext): Services {
     const accounts = createAccountRepository(clients.supabase);
-    const cache = createAnalyticsCacheRepository(clients.redis);
+    const cache = createAnalyticsCacheRepository(clients.redis, context.log);
     const posts = createScheduledPostRepository(clients.supabase);
     const tracked = createTrackedPostRepository(clients.supabase);
     const settings = createSettingsRepository(clients.supabase);
@@ -139,7 +139,7 @@ export function createServices(clients: Clients, config: AppConfig, context: Req
     const youtubeUploadRows = createYouTubeUploadRepository(clients.supabase);
     const youtubeConnect = createYouTubeConnectService({ connections: youtubeConnections, uploads: youtubeUploadRows, accounts, audit, config, context });
     // counters on the fail-fast client the rate limits use: without Redis nothing is metered
-    const youtubeQuota = createYouTubeQuotaService({ quota: createYouTubeQuotaRepository(clients.rateLimitRedis) });
+    const youtubeQuota = createYouTubeQuotaService({ quota: createYouTubeQuotaRepository(clients.rateLimitRedis, context.log) });
     const automations = createAutomationService({ accounts, rules, comments, followups, publicReplies, automationAccounts, audit, automation, context });
     const services: Services = {
         accounts: createAccountService({ accounts, cache, audit, config, context, youtubeQuota, youtubePublishing: youtubeConnect }),
@@ -157,7 +157,7 @@ export function createServices(clients: Clients, config: AppConfig, context: Req
         youtubeUploads: createYouTubeUploadService({ uploads: youtubeUploadRows, connections: youtubeConnections, media, audit, config }),
         youtubeRunner: createYouTubeUploadRunner({ uploads: youtubeUploadRows, connections: youtubeConnections, connect: youtubeConnect, ledger: createYouTubeQuotaLedgerRepository(clients.supabase), context }),
         instagramConnect: createInstagramConnectService({ accounts, audit, config, context }),
-        authEmail: createAuthEmailService({ quota: createEmailQuotaRepository(clients.rateLimitRedis), config, context }),
+        authEmail: createAuthEmailService({ quota: createEmailQuotaRepository(clients.rateLimitRedis, context.log), config, context }),
         automations,
         automationWebhook: createAutomationWebhookService({ rules, comments, followups, automation, context }),
         automationProcessor: createAutomationProcessor({ comments, rules, automation, context }),

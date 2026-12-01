@@ -37,45 +37,46 @@ export function useAutomations() {
     setOverview(current => current && { ...current, accounts: current.accounts.map(item => (item.accountId === account.accountId ? account : item)) });
   }, []);
 
-  // saving can also subscribe the account, so the overview is read again to show it
-  const saveRule = useCallback(async (form: RuleForm, ruleId: string | null): Promise<boolean> => {
+  const runAction = useCallback(async (action: () => Promise<void>, errorPrefix: string, options?: { busy?: string; onError?: () => void }): Promise<boolean> => {
+    if (options?.busy) setBusyId(options.busy);
     try {
+      await action();
+      return true;
+    } catch (err) {
+      options?.onError?.();
+      showToast(`${errorPrefix} ${(err as Error).message}`, 'error');
+      return false;
+    } finally {
+      if (options?.busy) setBusyId(null);
+    }
+  }, [showToast]);
+
+  // saving can also subscribe the account, so the overview is read again to show it
+  const saveRule = useCallback((form: RuleForm, ruleId: string | null): Promise<boolean> =>
+    runAction(async () => {
       const { accountId, ...changes } = formToRequest(form);
       const { rule } = ruleId ? await api.updateAutomationRule(ruleId, changes) : await api.createAutomationRule({ accountId, ...changes });
       replaceRule(rule);
       showToast(ruleId ? 'Rule saved' : 'Rule created');
-      load();
-      return true;
-    } catch (err) {
-      showToast(`Couldn't save the rule. ${(err as Error).message}`, 'error');
-      return false;
-    }
-  }, [load, replaceRule, showToast]);
+      void load();
+    }, "Couldn't save the rule."), [load, replaceRule, runAction, showToast]);
 
   // the switch moves at once and moves back if the server refuses
   const setRuleEnabled = useCallback(async (rule: AutomationRule, enabled: boolean) => {
     replaceRule({ ...rule, enabled });
-    try {
+    await runAction(async () => {
       replaceRule((await api.updateAutomationRule(rule.id, { enabled })).rule);
       showToast(enabled ? `${rule.name} turned on` : `${rule.name} turned off`);
-      if (enabled) load();
-    } catch (err) {
-      replaceRule(rule);
-      showToast(`Couldn't ${enabled ? 'turn on' : 'turn off'} ${rule.name}. ${(err as Error).message}`, 'error');
-    }
-  }, [load, replaceRule, showToast]);
+      if (enabled) void load();
+    }, `Couldn't ${enabled ? 'turn on' : 'turn off'} ${rule.name}.`, { onError: () => replaceRule(rule) });
+  }, [load, replaceRule, runAction, showToast]);
 
   const duplicateRule = useCallback(async (rule: AutomationRule) => {
-    setBusyId(rule.id);
-    try {
+    await runAction(async () => {
       replaceRule((await api.duplicateAutomationRule(rule.id)).rule);
       showToast('Rule copied; the copy is off until you turn it on');
-    } catch (err) {
-      showToast(`Couldn't copy the rule. ${(err as Error).message}`, 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }, [replaceRule, showToast]);
+    }, "Couldn't copy the rule.", { busy: rule.id });
+  }, [replaceRule, runAction, showToast]);
 
   // the rule leaves the list at once; the server delete waits out the Undo window, so Undo needs no restore call
   const deleteRule = useCallback((rule: AutomationRule) => {
@@ -101,26 +102,18 @@ export function useAutomations() {
 
   const setAccountPaused = useCallback(async (account: AutomationAccountState, paused: boolean) => {
     replaceAccount({ ...account, paused });
-    try {
+    await runAction(async () => {
       replaceAccount((await api.setAutomationAccountPaused(account.accountId, paused)).account);
       showToast(paused ? `Replies paused for @${account.username}` : `Replies resumed for @${account.username}`);
-    } catch (err) {
-      replaceAccount(account);
-      showToast(`Couldn't ${paused ? 'pause' : 'resume'} replies for @${account.username}. ${(err as Error).message}`, 'error');
-    }
-  }, [replaceAccount, showToast]);
+    }, `Couldn't ${paused ? 'pause' : 'resume'} replies for @${account.username}.`, { onError: () => replaceAccount(account) });
+  }, [replaceAccount, runAction, showToast]);
 
   const subscribeAccount = useCallback(async (account: AutomationAccountState) => {
-    setBusyId(account.accountId);
-    try {
+    await runAction(async () => {
       replaceAccount((await api.subscribeAutomationAccount(account.accountId)).account);
       showToast(`Comment events turned on for @${account.username}`);
-    } catch (err) {
-      showToast(`Couldn't turn on comment events. ${(err as Error).message}`, 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }, [replaceAccount, showToast]);
+    }, "Couldn't turn on comment events.", { busy: account.accountId });
+  }, [replaceAccount, runAction, showToast]);
 
   return { overview, loadError, busyId, checkedAt, load, saveRule, setRuleEnabled, duplicateRule, deleteRule, setAccountPaused, subscribeAccount };
 }

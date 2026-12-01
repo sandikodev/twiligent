@@ -1,3 +1,5 @@
+import { errorFields } from '../lib/logger.ts';
+import type { Logger } from '../lib/logger.ts';
 import type { Redis } from '../types/app.ts';
 
 // the counters outlive their Pacific day by a day, so units spent just before midnight are still counted when it rolls
@@ -14,13 +16,14 @@ function key(userId: string, day: string): string {
     return `ytunits:${day}:${userId}`;
 }
 
-export function createYouTubeQuotaRepository(redis: Redis | null): YouTubeQuotaRepository {
+export function createYouTubeQuotaRepository(redis: Redis | null, log?: Logger): YouTubeQuotaRepository {
     return {
         async usedForUser(userId, day) {
             if (!redis) return null;
             try {
                 return Number(await redis.get<number | string>(key(userId, day)) ?? 0);
-            } catch {
+            } catch (err) {
+                log?.warn('youtube quota redis read error', errorFields(err));
                 return null;
             }
         },
@@ -31,8 +34,9 @@ export function createYouTubeQuotaRepository(redis: Redis | null): YouTubeQuotaR
                 const counter = key(userId, day);
                 // one request for both commands: each request is a subrequest the invocation pays for
                 await redis.pipeline().incrby(counter, units).expire(counter, COUNTER_TTL_SECONDS).exec();
-            } catch {
+            } catch (err) {
                 // a lost count only makes the limit more generous for one day
+                log?.warn('youtube quota redis write error', errorFields(err));
             }
         },
     };

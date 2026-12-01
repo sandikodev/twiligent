@@ -1,4 +1,6 @@
 import { sha256Hex } from '../lib/encoding.ts';
+import { errorFields } from '../lib/logger.ts';
+import type { Logger } from '../lib/logger.ts';
 import type { Redis } from '../types/app.ts';
 
 // the counters outlive their UTC day by a day, so a send just before midnight is still counted when the day rolls
@@ -40,7 +42,7 @@ function recipientKey(recipient: string): Promise<string> {
     return sha256Hex(recipient.trim().toLowerCase());
 }
 
-export function createEmailQuotaRepository(redis: Redis | null): EmailQuotaRepository {
+export function createEmailQuotaRepository(redis: Redis | null, log?: Logger): EmailQuotaRepository {
     return {
         async claim({ recipient, day, dailyLimit, recipientLimit }) {
             if (!redis) return 'unknown';
@@ -48,8 +50,9 @@ export function createEmailQuotaRepository(redis: Redis | null): EmailQuotaRepos
                 const keys = [`email:day:${day}`, `email:to:${await recipientKey(recipient)}:${day}`];
                 const result = await redis.createScript<number>(CLAIM_SCRIPT).exec(keys, [String(dailyLimit), String(recipientLimit), String(COUNTER_TTL_SECONDS)]);
                 return OUTCOMES[result] ?? 'unknown';
-            } catch {
+            } catch (err) {
                 // like the cache, Redis is optional: the email still goes out, capped by the provider's quota
+                log?.warn('email quota redis error', errorFields(err));
                 return 'unknown';
             }
         },
