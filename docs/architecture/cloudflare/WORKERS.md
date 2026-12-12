@@ -39,16 +39,16 @@ All secrets are set via `bunx wrangler secret put <NAME>`, run from `backend/`. 
 
 | Secret | Required | Purpose |
 |---|---|---|
-| `SUPABASE_URL` | Yes | Supabase project URL |
-| `SUPABASE_SERVICE_KEY` | Yes | Service-role key - bypasses RLS, all DB operations |
-| `SUPABASE_ANON_KEY` | Yes | Anon key - used only for JWT verification in `requireAuth` |
-| `YOUTUBE_API_KEY` | Yes | Shared YouTube Data API v3 key (all users share quota) |
-| `INSTAGRAM_APP_ID` | Yes | Meta/Facebook App ID for OAuth |
-| `INSTAGRAM_APP_SECRET` | Yes | Used for OAuth token exchange + HMAC state signing |
-| `CLOUDINARY_CLOUD_NAME` | Yes | Cloudinary cloud name |
-| `CLOUDINARY_UPLOAD_PRESET` | Yes | Unsigned upload preset for direct browser uploads |
-| `BACKEND_URL` | Yes | This Worker's public URL (for OAuth callback construction) |
-| `FRONTEND_URL` | Yes | Frontend URL: the browser origin CORS allows, and the post-OAuth redirect back to the SPA |
+| `SUPABASE_URL` | Globally required | Supabase project URL |
+| `SUPABASE_SERVICE_KEY` | Globally required | Service-role key - bypasses RLS, all DB operations |
+| `SUPABASE_ANON_KEY` | Globally required | Anon key - used only for JWT verification in `requireAuth` |
+| `FRONTEND_URL` | Production-required | Frontend URL: the browser origin CORS allows, and the post-OAuth redirect back to the SPA (defaults to `http://localhost:5173` locally) |
+| `BACKEND_URL` | Production-required (OAuth/MCP) | This Worker's public URL for OAuth callbacks and `/mcp` metadata (defaults to `http://localhost:8787` locally) |
+| `YOUTUBE_API_KEY` | Feature-specific (YouTube) | Shared YouTube Data API v3 key (all users share quota) |
+| `INSTAGRAM_APP_ID` | Feature-specific (Instagram) | Meta/Facebook App ID for OAuth |
+| `INSTAGRAM_APP_SECRET` | Feature-specific (Instagram) | Used for OAuth token exchange + HMAC state and webhook signature verification |
+| `CLOUDINARY_CLOUD_NAME` | Feature-specific (Publishing) | Cloudinary cloud name |
+| `CLOUDINARY_UPLOAD_PRESET` | Feature-specific (Publishing) | Unsigned upload preset for direct browser uploads |
 | `ALLOWED_ORIGINS` | Optional | Comma-separated extra browser origins CORS allows besides `FRONTEND_URL`, such as a second domain (`https://a.example.com,https://b.example.com`). Set it with `wrangler secret put` like the others, so the next `wrangler deploy` keeps it (a plain variable added in the dashboard can be replaced on deploy) |
 | `UPSTASH_REDIS_REST_URL` | Optional | Upstash Redis endpoint; caching disabled if absent |
 | `UPSTASH_REDIS_REST_TOKEN` | Optional | Upstash auth token |
@@ -83,7 +83,7 @@ bunx wrangler secret put SUPABASE_SERVICE_KEY
 
 ### Local development (`.dev.vars`)
 
-Create `backend/.dev.vars` (gitignored) with the same keys:
+Copy `backend/.dev.vars.example` to `backend/.dev.vars` (`cp backend/.dev.vars.example backend/.dev.vars`, gitignored), which Wrangler loads automatically:
 
 ```
 SUPABASE_URL=https://your-project.supabase.co
@@ -138,7 +138,7 @@ These are hard constraints imposed by the Cloudflare Workers runtime. Violating 
 
 1. Declare it in the `Env` interface in `backend/types/env.ts` (`NEW_SECRET_NAME?: string` unless the Worker cannot run without it), and read it into `AppConfig` in `backend/lib/config.ts` with `cleanSecret()`
 2. Set via `bunx wrangler secret put NEW_SECRET_NAME` from `backend/`
-3. Add to `backend/.env.example` with a placeholder value
+3. Add to `backend/.dev.vars.example` with a placeholder value and requirement group (`Globally required`, `Production-required`, or `Feature-specific`)
 4. Add to `backend/.dev.vars` locally
 5. Set as a GitHub secret if needed by deploy workflow
 6. Update `docs/architecture/cloudflare/WORKERS.md` (this file)

@@ -9,6 +9,8 @@ Anything starting with `VITE_` is built into the website and visible to every vi
 <Steps>
 <Step title="Create frontend/.env">
 
+Copy `frontend/.env.example` to `frontend/.env` (`cp frontend/.env.example frontend/.env`) and set the required values. Leave `VITE_API_URL` commented out for local development (`http://localhost:8787/api` by default), and uncomment it for production builds:
+
 ```text
 VITE_SUPABASE_URL=https://abcdefgh.supabase.co
 VITE_SUPABASE_ANON_KEY=sb_publishable_...

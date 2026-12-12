@@ -1,0 +1,70 @@
+# Copy to backend/.dev.vars for local Wrangler development (`bun run dev:backend`).
+# Wrangler loads backend/.dev.vars automatically and ignores backend/.env.
+
+# ── Globally required (Worker returns 503 NOT_CONFIGURED without these) ───────
+# From: supabase.com -> your project -> Settings -> API
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_SERVICE_KEY=your-service-role-key
+SUPABASE_ANON_KEY=your-anon-key
+
+# ── Production-required (local defaults apply when running on localhost) ───────
+# Used for OAuth callback URLs, MCP metadata, and allowed CORS browser origins.
+# Local dev defaults: BACKEND_URL=http://localhost:8787, FRONTEND_URL=http://localhost:5173
+BACKEND_URL=http://localhost:8787
+FRONTEND_URL=http://localhost:5173
+# Extra browser origins allowed by CORS besides FRONTEND_URL (comma-separated).
+# ALLOWED_ORIGINS=https://preview.example.pages.dev
+
+# ── Feature-specific (optional; missing keys only disable that feature) ─────
+
+# Upstash Redis (analytics cache and distributed rate limits)
+# From: console.upstash.com -> your database -> REST API tab
+# UPSTASH_REDIS_REST_URL=https://your-db.upstash.io
+# UPSTASH_REDIS_REST_TOKEN=your-upstash-token
+
+# YouTube Analytics (shared Data API v3 key)
+# From: Google Cloud Console -> APIs & Services -> Credentials
+# YOUTUBE_API_KEY=AIzaSy...
+
+# YouTube Publishing & MCP write confirmations / OAuth
+# Redirect URI for Google OAuth: <BACKEND_URL>/api/auth/youtube/callback
+# TOKEN_ENCRYPTION_KEY needs 32+ random characters (e.g. openssl rand -base64 48)
+# GOOGLE_CLIENT_ID=your-google-client-id
+# GOOGLE_CLIENT_SECRET=your-google-client-secret
+# TOKEN_ENCRYPTION_KEY=replace-with-at-least-32-random-characters
+# Set to true once Supabase Auth's OAuth 2.1 server is enabled for /mcp
+# MCP_OAUTH_ENABLED=false
+
+# Cloudinary (Instagram media uploads; API key/secret only for MCP delete_media)
+# From: cloudinary.com -> Dashboard -> Settings -> Upload -> Upload Presets (unsigned)
+# CLOUDINARY_CLOUD_NAME=your-cloud-name
+# CLOUDINARY_UPLOAD_PRESET=your-upload-preset
+# CLOUDINARY_API_KEY=your-cloudinary-api-key
+# CLOUDINARY_API_SECRET=your-cloudinary-api-secret
+
+# Instagram OAuth
+# From: developers.facebook.com -> your app -> Instagram -> API setup with Instagram login
+# Register callback URI:
+#   http://localhost:8787/api/auth/instagram/callback  (local dev)
+#   https://your-worker.workers.dev/api/auth/instagram/callback  (production)
+# INSTAGRAM_APP_ID=your-instagram-app-id
+# INSTAGRAM_APP_SECRET=your-instagram-app-secret
+
+# Instagram comment-to-DM automation
+# Webhooks are verified with INSTAGRAM_APP_SECRET and, if set, META_APP_SECRET.
+# INSTAGRAM_WEBHOOK_VERIFY_TOKEN=a-long-random-string
+# META_APP_SECRET=your-meta-app-secret
+# Optional controls and limits; each falls back to its default when unset.
+# AUTOMATION_PAUSED=false
+# AUTOMATION_ACCOUNT_HOURLY_LIMIT=200
+# AUTOMATION_USER_HOURLY_LIMIT=500
+# AUTOMATION_GLOBAL_HOURLY_LIMIT=1000
+# AUTOMATION_RECIPIENT_DAILY_LIMIT=3
+# AUTOMATION_PUBLIC_ACCOUNT_HOURLY_LIMIT=60
+# AUTOMATION_BATCH_SIZE=10
+
+# Auth Email Hook (Supabase Send Email hook + Resend)
+# SEND_EMAIL_HOOK_SECRET=v1,whsec_...
+# RESEND_API_KEY=re_...
+# EMAIL_FROM=Twiligent <no-reply@example.com>
+# EMAIL_DAILY_LIMIT=100

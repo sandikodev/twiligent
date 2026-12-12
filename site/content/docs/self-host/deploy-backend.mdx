@@ -66,4 +66,10 @@ The Workers Free plan allows five cron triggers per Cloudflare account. If other
 
 ## Run it locally
 
-Create `backend/.dev.vars` with the same names and values, one per line as `NAME=value`, with `BACKEND_URL=http://localhost:8787` and `FRONTEND_URL=http://localhost:5173`. Then run `npm run dev` in the top folder of the project to start the backend on port 8787 and the website on port 5173 together, or `npm run dev:backend` for the backend alone. The file is ignored by Git; never commit it.
+Copy the example file into `backend/.dev.vars`, which Wrangler loads and Git ignores:
+
+```bash
+cp backend/.dev.vars.example backend/.dev.vars
+```
+
+Fill in your Supabase values (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY`) and any optional platform keys you want to test; the template already sets `BACKEND_URL=http://localhost:8787` and `FRONTEND_URL=http://localhost:5173`. Then run `bun run dev` in the top folder of the project to start the backend on port 8787 and the website on port 5173 together, or `bun run dev:backend` for the backend alone. Never commit `backend/.dev.vars`.

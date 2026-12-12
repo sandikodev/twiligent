@@ -115,10 +115,12 @@ To try it on your own machine first, install Bun 1.3.0 or newer:
 git clone https://github.com/spacesdrive/twiligent.git
 cd twiligent
 bun install
+cp backend/.dev.vars.example backend/.dev.vars
+cp frontend/.env.example frontend/.env
 bun run dev
 ```
 
-The dashboard opens at `http://localhost:5173`. It needs a few keys in `backend/.dev.vars` before it can load data; [Environment variables](https://twiligent.ujjwal.fyi/docs/reference/environment) lists each one.
+The dashboard opens at `http://localhost:5173`. Add your Supabase keys in `backend/.dev.vars` (loaded by Wrangler) and `frontend/.env` (loaded by Vite) before loading data; [Environment variables](https://twiligent.ujjwal.fyi/docs/reference/environment) lists globally required, production-required, and feature-specific settings.
 
 ## Documentation
 
