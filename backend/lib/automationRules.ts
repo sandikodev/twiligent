@@ -1,4 +1,7 @@
-import type { AutomationMatchMode } from '../../shared/types/automation.ts';
+import { MAX_MESSAGE_BYTES, composeReply, messageBytes, replyMessages, waitsForAnswer } from './automationDelivery.ts';
+import type {
+    AutomationMatchMode, AutomationRule, AutomationRuleRequest, AutomationRuleUpdateRequest,
+} from '../../shared/types/automation.ts';
 
 // checks a rule must pass as a whole, shared by the validators (a new rule) and the service (a rule after an update)
 
@@ -45,4 +48,95 @@ export function followTextsProblem(rule: { requireFollow: boolean; linkAfterRepl
     if (rule.requireFollow && !rule.notFollowingText) return 'Write the reminder for people who do not follow you yet';
     if (rule.linkAfterReply && !rule.followPromptText) return 'Write the first message, which asks people to reply and has no link';
     return null;
+}
+
+// the reply with its link always goes out at some point, and every wording of the first message may be the one picked,
+// so each is measured as Instagram will receive it; nothing is measured when the rule sends no private reply
+export function privateReplySizeProblem(rule: Parameters<typeof replyMessages>[0] & { privateReplyEnabled: boolean }): string | null {
+    if (!rule.privateReplyEnabled) return null;
+    const replyWithLinkBytes = messageBytes(composeReply(rule.replyText, rule.linkUrl));
+    if (replyWithLinkBytes > MAX_MESSAGE_BYTES) {
+        return `The reply with its link is ${replyWithLinkBytes} bytes; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten the text or the link.`;
+    }
+    for (const message of replyMessages(rule)) {
+        const bytes = messageBytes(message);
+        if (bytes > MAX_MESSAGE_BYTES) {
+            return `A wording of the first message is ${bytes} bytes${waitsForAnswer(rule) ? '' : ' with its link'}; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten it.`;
+        }
+    }
+    return null;
+}
+
+// the first message and the reminder are sent as they are, so each must fit one Instagram message
+export function followTextsSizeProblem(rule: { followPromptText: string | null; notFollowingText: string | null }): string | null {
+    for (const [label, text] of [['The first message', rule.followPromptText], ['The reminder', rule.notFollowingText]] as const) {
+        const bytes = text ? messageBytes(text) : 0;
+        if (bytes > MAX_MESSAGE_BYTES) return `${label} is ${bytes} bytes; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten it.`;
+    }
+    return null;
+}
+
+type RuleValidationState = ReplyActions & Parameters<typeof privateReplySizeProblem>[0] & Parameters<typeof followTextsProblem>[0] & Parameters<typeof followTextsSizeProblem>[0] & {
+    matchMode: AutomationMatchMode;
+    keywords: string[];
+};
+
+function ruleStateProblem(rule: RuleValidationState, includeFollowPresence: boolean): string | null {
+    return keywordsProblem(rule.matchMode, rule.keywords)
+        ?? replyActionsProblem(rule)
+        ?? privateReplySizeProblem(rule)
+        ?? (includeFollowPresence ? followTextsProblem(rule) : null)
+        ?? followTextsSizeProblem(rule);
+}
+
+export type NewAutomationRuleFields = Omit<AutomationRule, 'id' | 'accountId' | 'createdAt' | 'updatedAt'>;
+
+// normalizes defaults for a newly created rule and validates its actions and Instagram byte limits
+export function prepareNewRule(input: AutomationRuleRequest): { rule?: NewAutomationRuleFields; problem?: string } {
+    const matchMode = input.matchMode ?? 'contains';
+    const rule: NewAutomationRuleFields = {
+        name: input.name,
+        keywords: matchMode === 'any' ? [] : input.keywords,
+        matchMode,
+        caseSensitive: input.caseSensitive ?? false,
+        mediaIds: input.mediaIds ?? [],
+        privateReplyEnabled: input.privateReplyEnabled ?? true,
+        replyText: input.replyText,
+        linkUrl: input.linkUrl ?? null,
+        publicReplyEnabled: input.publicReplyEnabled ?? false,
+        publicReplyTexts: input.publicReplyTexts ?? [],
+        enabled: input.enabled ?? false,
+        hourlyLimit: input.hourlyLimit ?? null,
+        requireFollow: input.requireFollow ?? false,
+        followPromptText: input.followPromptText ?? null,
+        notFollowingText: input.notFollowingText ?? null,
+        linkAfterReply: input.linkAfterReply ?? false,
+        replyVariants: input.replyVariants ?? [],
+    };
+    const problem = ruleStateProblem(rule, false);
+    return problem ? { problem } : { rule };
+}
+
+// what a rule will look like once saved, checked across fields: keywords against the match mode, the reply actions
+// and the followers-only messages; switching to any comment clears the keywords, since such a rule takes none
+export function resolveRuleChanges(current: AutomationRule, changes: AutomationRuleUpdateRequest): { resolved?: AutomationRuleUpdateRequest; problem?: string } {
+    const matchMode = changes.matchMode ?? current.matchMode;
+    const resolved = { ...changes };
+    if (matchMode === 'any' && changes.keywords === undefined && current.keywords.length > 0) resolved.keywords = [];
+    const merged: RuleValidationState = {
+        matchMode,
+        keywords: resolved.keywords ?? current.keywords,
+        privateReplyEnabled: resolved.privateReplyEnabled ?? current.privateReplyEnabled,
+        replyText: resolved.replyText ?? current.replyText,
+        linkUrl: resolved.linkUrl === undefined ? current.linkUrl : resolved.linkUrl,
+        publicReplyEnabled: resolved.publicReplyEnabled ?? current.publicReplyEnabled,
+        publicReplyTexts: resolved.publicReplyTexts ?? current.publicReplyTexts,
+        requireFollow: resolved.requireFollow ?? current.requireFollow,
+        linkAfterReply: resolved.linkAfterReply ?? current.linkAfterReply,
+        followPromptText: resolved.followPromptText === undefined ? current.followPromptText : resolved.followPromptText,
+        notFollowingText: resolved.notFollowingText === undefined ? current.notFollowingText : resolved.notFollowingText,
+        replyVariants: resolved.replyVariants ?? current.replyVariants,
+    };
+    const problem = ruleStateProblem(merged, true);
+    return problem ? { problem } : { resolved };
 }

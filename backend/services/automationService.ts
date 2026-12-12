@@ -1,7 +1,7 @@
 import { subscribeToWebhooks } from './instagram/instagramMessaging.ts';
 import { coversMedia, ruleMatch } from '../lib/automationMatching.ts';
-import { followTextsProblem, keywordsProblem, replyActionsProblem } from '../lib/automationRules.ts';
-import { MAX_MESSAGE_BYTES, composeReply, messageBytes, replyMessage, replyMessages, restartingUntil, waitsForAnswer } from '../lib/automationDelivery.ts';
+import { prepareNewRule, resolveRuleChanges } from '../lib/automationRules.ts';
+import { MAX_MESSAGE_BYTES, messageBytes, replyMessage, restartingUntil, waitsForAnswer } from '../lib/automationDelivery.ts';
 import { ConflictError, NotFoundError, UpstreamError, ValidationError } from '../lib/errors.ts';
 import { newRowId } from '../lib/ids.ts';
 import { errorFields } from '../lib/logger.ts';
@@ -113,69 +113,9 @@ function toState(account: Account, controls: AutomationAccountControls): Automat
     };
 }
 
-function checkMessageSize(replyText: string, linkUrl: string | null): void {
-    const bytes = messageBytes(composeReply(replyText, linkUrl));
-    if (bytes > MAX_MESSAGE_BYTES) {
-        throw new ValidationError(`The reply with its link is ${bytes} bytes; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten the text or the link.`);
-    }
-}
-
-// the first message and the reminder are sent as they are, so each must fit one Instagram message
-function checkFollowTexts(rule: { followPromptText: string | null; notFollowingText: string | null }): void {
-    for (const [label, text] of [['The first message', rule.followPromptText], ['The reminder', rule.notFollowingText]] as const) {
-        const bytes = text ? messageBytes(text) : 0;
-        if (bytes > MAX_MESSAGE_BYTES) throw new ValidationError(`${label} is ${bytes} bytes; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten it.`);
-    }
-}
-
-// the reply with its link always goes out at some point, and every wording of the first message may be the one picked,
-// so each is measured as Instagram will receive it; nothing is measured when the rule sends no private reply
-function checkPrivateReply(rule: Parameters<typeof replyMessages>[0] & { privateReplyEnabled: boolean }): void {
-    if (!rule.privateReplyEnabled) return;
-    checkMessageSize(rule.replyText, rule.linkUrl);
-    for (const message of replyMessages(rule)) {
-        const bytes = messageBytes(message);
-        if (bytes > MAX_MESSAGE_BYTES) {
-            throw new ValidationError(`A wording of the first message is ${bytes} bytes${waitsForAnswer(rule) ? '' : ' with its link'}; Instagram accepts at most ${MAX_MESSAGE_BYTES}. Shorten it.`);
-        }
-    }
-}
-
-function checkActions(rule: Parameters<typeof replyActionsProblem>[0]): void {
-    const problem = replyActionsProblem(rule);
-    if (problem) throw new ValidationError(problem);
-}
-
-// what a rule will look like once saved, checked across fields: keywords against the match mode, the reply actions
-// and the followers-only messages; switching to any comment clears the keywords, since such a rule takes none
-function resolveChanges(current: AutomationRule, changes: AutomationRuleUpdateRequest): AutomationRuleUpdateRequest {
-    const matchMode = changes.matchMode ?? current.matchMode;
-    const resolved = { ...changes };
-    if (matchMode === 'any' && changes.keywords === undefined && current.keywords.length > 0) resolved.keywords = [];
-    const keywords = resolved.keywords ?? current.keywords;
-    const keywordProblem = keywordsProblem(matchMode, keywords);
-    if (keywordProblem) throw new ValidationError(keywordProblem);
-    const merged = {
-        requireFollow: resolved.requireFollow ?? current.requireFollow,
-        linkAfterReply: resolved.linkAfterReply ?? current.linkAfterReply,
-        followPromptText: resolved.followPromptText === undefined ? current.followPromptText : resolved.followPromptText,
-        notFollowingText: resolved.notFollowingText === undefined ? current.notFollowingText : resolved.notFollowingText,
-    };
-    const actions = {
-        privateReplyEnabled: resolved.privateReplyEnabled ?? current.privateReplyEnabled,
-        replyText: resolved.replyText ?? current.replyText,
-        linkUrl: resolved.linkUrl === undefined ? current.linkUrl : resolved.linkUrl,
-        publicReplyEnabled: resolved.publicReplyEnabled ?? current.publicReplyEnabled,
-        publicReplyTexts: resolved.publicReplyTexts ?? current.publicReplyTexts,
-        requireFollow: merged.requireFollow,
-        linkAfterReply: merged.linkAfterReply,
-    };
-    checkActions(actions);
-    checkPrivateReply({ ...actions, ...merged, replyVariants: resolved.replyVariants ?? current.replyVariants });
-    const followProblem = followTextsProblem(merged);
-    if (followProblem) throw new ValidationError(followProblem);
-    checkFollowTexts(merged);
-    return resolved;
+function requireRule<T>(outcome: { problem?: string }, value: T | undefined): T {
+    if (outcome.problem || value === undefined) throw new ValidationError(outcome.problem ?? 'Invalid automation rule');
+    return value;
 }
 
 // Instagram sends every message to the webhook once messages are subscribed, so they are asked for only while an
@@ -267,36 +207,13 @@ export function createAutomationService(deps: AutomationServiceDeps): Automation
 
         async createRule(userId, input) {
             const account = await instagramAccount(userId, input.accountId);
-            const actions = {
-                privateReplyEnabled: input.privateReplyEnabled ?? true,
-                replyText: input.replyText,
-                linkUrl: input.linkUrl ?? null,
-                publicReplyEnabled: input.publicReplyEnabled ?? false,
-                publicReplyTexts: input.publicReplyTexts ?? [],
-            };
-            const follow = {
-                requireFollow: input.requireFollow ?? false,
-                followPromptText: input.followPromptText ?? null,
-                notFollowingText: input.notFollowingText ?? null,
-                linkAfterReply: input.linkAfterReply ?? false,
-                replyVariants: input.replyVariants ?? [],
-            };
-            checkActions({ ...actions, requireFollow: follow.requireFollow, linkAfterReply: follow.linkAfterReply });
-            checkPrivateReply({ ...actions, ...follow });
-            checkFollowTexts(follow);
+            const prepared = prepareNewRule(input);
+            const fields = requireRule(prepared, prepared.rule);
             const now = new Date().toISOString();
             const rule = await rules.create({
                 id: newRowId(),
                 accountId: account.id,
-                name: input.name,
-                keywords: input.matchMode === 'any' ? [] : input.keywords,
-                matchMode: input.matchMode ?? 'contains',
-                caseSensitive: input.caseSensitive ?? false,
-                mediaIds: input.mediaIds ?? [],
-                ...actions,
-                enabled: input.enabled ?? false,
-                hourlyLimit: input.hourlyLimit ?? null,
-                ...follow,
+                ...fields,
                 createdAt: now,
                 updatedAt: now,
             }, userId);
@@ -313,7 +230,8 @@ export function createAutomationService(deps: AutomationServiceDeps): Automation
 
         async updateRule(userId, id, changes) {
             const current = await ownedRule(userId, id);
-            const resolved = resolveChanges(current, changes);
+            const outcome = resolveRuleChanges(current, changes);
+            const resolved = requireRule(outcome, outcome.resolved);
             const rule = await rules.updateForUser(id, resolved, userId);
             if (!rule) throw new NotFoundError('Automation rule not found');
             await audit.recordForUser(userId, {
